@@ -1,2 +1,4 @@
 *_conflict_*
 node_modules/
+*.apk
+QR-code-*.png
