@@ -1,7 +1,7 @@
 // Tous les sons sont fabriqués en direct : vent, carre, barre, avalanche, loup, musique.
-let C,G,GM,b0,V1,V2,CA,BA,AV,muet=false,musique=true,pas=0,tProch=0,intens=0,minut=null;
+let C,G,GM,b0,br,V1,V2,CA,BA,AV,muet=false,musique=true,pas=0,tProch=0,intens=0,minut=null;
 const cl=(v,a,b)=>v<a?a:v>b?b:v;
-function tampon(s,brun){const b=C.createBuffer(1,C.sampleRate*s,C.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;l=brun?(l+.02*w)/1.02:l*.5+w*.5;d[i]=brun?l*3.5:l;}return b;}
+function tampon(s,brun){const b=new AudioBuffer({numberOfChannels:1,length:44100*s,sampleRate:44100}),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;l=brun?(l+.02*w)/1.02:l*.5+w*.5;d[i]=brun?l*3.5:l;}return b;}
 function boucle(buf,type,f,q){const s=C.createBufferSource();s.buffer=buf;s.loop=true;const F=C.createBiquadFilter();F.type=type;F.frequency.value=f;F.Q.value=q;const g=C.createGain();g.gain.value=0;s.connect(F).connect(g).connect(G);s.start();return{g:g.gain,f:F.frequency};}
 const vers=(p,v,k=.08)=>p.setTargetAtTime(v,C.currentTime,k);
 function note(f0,f1,d,vol,type='sine',t=C.currentTime,dest=G,att=.008){const o=C.createOscillator(),g=C.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(dest);o.start(t);o.stop(t+d+.03);}
@@ -15,9 +15,10 @@ function planifier(){if(!C||C.state!=='running')return;const D=60/116/4;if(tProc
       if(s===0)for(const n of ac)note(hz(n-12),hz(n-12),D*17,.022,'sawtooth',t,GM,.4);}
     pas++;tProch+=D;}}
 export const sons={
+  preparer(){try{b0=tampon(3);br=tampon(4,true);}catch(e){}},// bruits fabriqués pendant le chargement, pour un départ sans accroc
   init(){try{if(C){C.resume();return;}C=new(window.AudioContext||window.webkitAudioContext)();G=C.createGain();G.gain.value=muet?0:.8;const k=C.createDynamicsCompressor();G.connect(k).connect(C.destination);
       const lp=C.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;GM=C.createGain();GM.gain.value=.55;GM.connect(lp).connect(G);
-      b0=tampon(3);const br=tampon(4,true);V1=boucle(b0,'bandpass',300,.5);V2=boucle(b0,'bandpass',1400,1);CA=boucle(b0,'highpass',2200,.6);BA=boucle(b0,'bandpass',3100,9);AV=boucle(br,'lowpass',160,.5);minut=setInterval(planifier,60);}catch(e){C=null;}},
+      if(!b0)sons.preparer();V1=boucle(b0,'bandpass',300,.5);V2=boucle(b0,'bandpass',1400,1);CA=boucle(b0,'highpass',2200,.6);BA=boucle(b0,'bandpass',3100,9);AV=boucle(br,'lowpass',160,.5);minut=setInterval(planifier,60);}catch(e){C=null;}},
   maj(v,etat,carre,aval,ral){if(!C)return;const k=cl(v/34,0,1.2);intens=k;vers(V1.g,.03+k*k*.5+(etat==='air'?.12*k:0));vers(V1.f,(200+k*520)*ral);vers(V2.g,k*k*k*.16);vers(V2.f,(900+k*1500)*ral);
     vers(CA.g,etat==='sol'?.02+k*.045+carre*k*.32:0,.04);vers(CA.f,1500+carre*1800);vers(BA.g,etat==='rail'?.55:0,.02);vers(BA.f,(2300+k*1400)*ral);vers(AV.g,aval*2.6,.2);vers(AV.f,90+aval*260,.2);},
   silence(){if(!C)return;for(const x of[V1,V2,CA,BA,AV])vers(x.g,0,.2);intens=0;},

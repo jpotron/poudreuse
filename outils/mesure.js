@@ -1,7 +1,9 @@
-// Mesure du temps de rendu (console) : (await import('./outils/mesure.js')).default()
-export default async function(){await import('./essai.js');const j=window.__jeu,{renderer:R,scene:S,cam}=j;if(j.etat()!=='jeu')j.lancer();window.__essai=true;window.__t.avancer(9,{});
-const gl=R.getContext(),px=new Uint8Array(4),fin=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px),mes=(f,n=8)=>{f();fin();const t=performance.now();for(let i=0;i<n;i++){f();fin();}return +((performance.now()-t)/n).toFixed(1);},d=()=>R.render(S,cam),r={};
-r.complet=mes(()=>j.dessiner());r.direct=mes(d);R.render(S,cam);r.info={tri:R.info.render.triangles,appels:R.info.render.calls,ratio:R.getPixelRatio(),l:innerWidth,h:innerHeight};
-const sans=(n,sel)=>{const l=[];S.traverse(o=>{if(o.visible&&sel(o)){l.push(o);o.visible=false;}});r['sans_'+n]=mes(d);l.forEach(o=>o.visible=true);};
-sans('monts',o=>o.renderOrder===1&&o.material.uniforms);sans('sapins',o=>o.isInstancedMesh);sans('terrain',o=>o.geometry?.attributes?.aU);sans('flocons',o=>o.renderOrder===20);sans('rider',o=>o===j.rider.g);
-R.shadowMap.autoUpdate=false;r.ombre_figee=mes(d);R.shadowMap.autoUpdate=true;const p=R.getPixelRatio();R.setPixelRatio(p*.75);r.ratio75=mes(d);R.setPixelRatio(p);return r;}
+// Mesure du temps de rendu, partie par partie (console) : (await import('./outils/mesure.js')).default()
+const v=await import('./vue.js');const j=window.__jeu,m=j.mo;
+// temps de la carte graphique, hors attente de l'écran : plusieurs images d'affilée, puis on attend la fin
+export default function(n=10){if(j.etat()!=='jeu'||j.J.d<100)v.aller(12,{},J=>J.d>300);const r={},M=(k,f)=>{r[k]=v.mesure(n,f);},gl=m.gl;M('chauffe');M('complet');
+  const sans=(k,o,p,q)=>{const s=o[p];o[p]=q;M(k,()=>j.dessiner());o[p]=s;};sans('sans_ombres',m,'ombres',()=>{});sans('sans_scene',m,'scene',()=>{});
+  const pr=m.communs,de=gl.drawElements,dei=gl.drawElementsInstanced,da=gl.drawArrays,dai=gl.drawArraysInstanced;let p=null;m.communs=function(x){p=x;return pr.call(m,x);};
+  for(const[k,l]of[['sans_terrain',['terrain']],['sans_decor',['decor']],['sans_sapins',['sapin','photo']],['sans_ciel',['ciel']],['sans_rider',['corps']],['sans_bouffees',['part']]]){const c=new Set(l.map(x=>m.P[x])),f=q=>function(...a){if(!c.has(p))q.apply(gl,a);};gl.drawElements=f(de);gl.drawElementsInstanced=f(dei);gl.drawArrays=f(da);gl.drawArraysInstanced=f(dai);M(k);}
+  for(const k of['drawElements','drawElementsInstanced','drawArrays','drawArraysInstanced'])delete gl[k];m.communs=pr;delete m.communs;
+  const e=m.ech;m.ech=.6;m.cadre();M('image_60');m.ech=e;m.cadre();const t=performance.now();for(let i=0;i<8;i++)j.dessiner();r.processeur=+((performance.now()-t)/8).toFixed(1);r.stats=m.stats;r.image=[m.im.w,m.im.h];return r;}
