@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Poudreuse</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c1c30">
+<meta name="description" content="Descente en snowboard sur une montagne sans fin : chalets, barres, figures, loup et avalanche.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icones/icone-192.png"><link rel="apple-touch-icon" href="icones/icone-192.png">
+<style>
+:root{color-scheme:dark;--encre:#0c1c30;--feu:#ff5226;--or:#ffd047;--glace:#dff0ff;--bas:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#a9c6e2;color:#fff;font:500 18px/1.35 Bahnschrift,"Roboto Condensed","Arial Narrow",Arial,sans-serif;font-stretch:condensed;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;font-stretch:inherit;color:inherit;border:0;background:none;cursor:pointer}button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.ecran{position:fixed;inset:0;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;pointer-events:none}.ecran.on{opacity:1;visibility:visible}.ecran.on.actif{pointer-events:auto}
+/* menu */
+#menu{background:linear-gradient(90deg,#0c1c30f2,#0c1c30c4 34%,#0c1c3000 64%);overflow:auto;padding:4.5vh 5vw calc(4vh + var(--bas))}
+#menu .col{max-width:460px;min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:16px}
+h1{margin:0;font-weight:700;font-style:italic;font-size:clamp(58px,9.5vw,128px);line-height:.82;letter-spacing:-.035em}
+.chapo{margin:0;font-size:21px;line-height:1.25;color:var(--glace);max-width:22em}
+.choix{display:grid;gap:6px}.choix>span{font-size:16px;color:var(--glace)}
+.opts{display:flex;flex-wrap:wrap;gap:6px}.opts button{min-height:42px;padding:6px 14px;background:#ffffff1c;border-radius:4px;transition:background .15s}.opts button:hover{background:#ffffff33}.opts button[aria-pressed=true]{background:#fff;color:var(--encre);font-weight:700}
+.opts .past{width:42px;padding:0;border-radius:50%;border:4px solid #ffffff30}.opts .past[aria-pressed=true]{border-color:#fff}
+.go{min-height:66px;background:var(--feu);font-weight:700;font-style:italic;font-size:31px;border-radius:4px;transition:background .15s;width:100%}.go:hover{background:#ff6a42}.go:disabled{background:#64748b;cursor:wait}
+.rec{margin:0;font-size:17px;color:var(--glace);min-height:1.35em}
+details{font-size:16px}summary{cursor:pointer;min-height:32px}
+.touches{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:6px 0 0}.touches dt{font-weight:700;white-space:nowrap}.touches dd{margin:0;color:var(--glace)}
+/* jeu */
+#hud{text-shadow:0 1px 7px #0c1c30b8}
+.bloc{position:absolute;top:18px;font-variant-numeric:tabular-nums;font-weight:700;line-height:.9}.bloc small{display:block;font-weight:500;font-size:16px;line-height:1.3}
+#hG{left:24px;font-size:42px}#hD{right:24px;text-align:right;font-size:42px}
+#vitesse{position:absolute;right:24px;bottom:calc(22px + var(--bas));text-align:right;font-weight:700;font-style:italic;font-size:78px;line-height:.8;font-variant-numeric:tabular-nums}#vitesse small{font-size:19px;font-weight:500;font-style:normal;margin-left:5px}
+#jauges{position:absolute;left:24px;bottom:calc(26px + var(--bas));width:210px;font-size:16px}.jauge{height:9px;background:#0c1c3070;border-radius:5px;overflow:hidden;margin:3px 0 0}.jauge i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:var(--or)}
+#gA{margin-bottom:12px}#gA .jauge i{background:var(--feu)}#gA.danger{color:#ffd0c2}
+#figure{position:absolute;left:0;right:0;top:19%;text-align:center;pointer-events:none}
+#fNom{font-weight:700;font-style:italic;font-size:clamp(30px,5vw,62px);line-height:1;opacity:0;transition:opacity .25s;letter-spacing:-.01em}#fNom.on{opacity:1}#fNom.pris{animation:pris .35s}
+@keyframes pris{0%{transform:scale(1.28)}100%{transform:none}}
+#fPts{font-weight:700;font-size:28px;color:var(--or);opacity:0;transition:opacity .25s;margin-top:6px}#fPts.on{opacity:1}
+#petits{position:absolute;left:0;right:0;top:41%;text-align:center;font-size:23px;font-weight:700}#petits div{animation:monte 1.7s both}@keyframes monte{0%{opacity:0;transform:translateY(16px)}14%{opacity:1;transform:none}75%{opacity:1}to{opacity:0;transform:translateY(-22px)}}
+#info{position:absolute;left:20px;right:20px;bottom:21%;text-align:center;font-size:25px;font-weight:600;opacity:0;transition:opacity .3s}#info.on{opacity:1}
+#retro{position:absolute;top:14px;left:50%;border:3px solid #fff;border-radius:6px;opacity:0;transition:opacity .3s;box-shadow:0 2px 14px #0c1c3080}#retro.on{opacity:1}#retro span{position:absolute;left:0;right:0;bottom:-29px;text-align:center;font-weight:700;font-size:20px}
+/* pause et fin */
+.feuille{display:grid;place-items:center;background:#0c1c30a6;padding:20px}.feuille>div{width:min(430px,100%);display:grid;gap:14px}
+.feuille h2{margin:0;font-size:clamp(40px,8vw,62px);font-weight:700;font-style:italic;line-height:.9;letter-spacing:-.02em}.feuille p{margin:0;font-size:19px;color:var(--glace)}
+#bilan{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;margin:4px 0}#bilan dt{font-size:16px;color:var(--glace)}#bilan dd{margin:0;font-weight:700;font-size:32px;line-height:1.05;font-variant-numeric:tabular-nums}
+.sec{min-height:48px;background:#ffffff1f;border-radius:4px}.sec:hover{background:#ffffff36}
+/* tactile */
+#tactile{display:none}body.mobile #tactile{display:block}body.mobile #tactile.on{pointer-events:auto}body.mobile #vitesse{bottom:auto;top:84px;font-size:44px}body.mobile #jauges{bottom:auto;top:84px;width:140px}body.mobile .bloc{font-size:30px}body.mobile .clavier{display:none}
+#joy{position:absolute;width:116px;height:116px;margin:-58px;border:2px solid #ffffff90;border-radius:50%;display:none}#joy i{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:#ffffffc8}
+.tb{position:absolute;border-radius:50%;background:#0c1c3080;border:2px solid #ffffffb0;font-weight:700;font-size:17px;display:grid;place-items:center}.tb.on{background:#ffffff70}
+#tSaut{right:22px;bottom:calc(22px + var(--bas));width:104px;height:104px;font-size:22px}#tGrab{right:138px;bottom:calc(20px + var(--bas));width:78px;height:78px}#tBoost{right:36px;bottom:calc(140px + var(--bas));width:78px;height:78px}#tPause{right:50%;top:10px;width:46px;height:46px;font-size:15px}
+@media(max-height:860px){#menu{padding-top:2.5vh;padding-bottom:2vh}#menu .col{gap:11px}h1{font-size:clamp(50px,7vw,92px)}.chapo{font-size:18px}.go{min-height:58px}}
+@media(max-height:560px){#menu .col{gap:8px;justify-content:flex-start}h1{font-size:48px}.chapo{display:none}#menu .go{min-height:52px;font-size:25px;position:sticky;bottom:0;box-shadow:0 0 0 6px #0c1c30}.opts button{min-height:38px}}
+@media(max-width:700px){#menu{background:linear-gradient(#0c1c30b0,#0c1c30e0)}}
+@media(prefers-reduced-motion:reduce){#fNom.pris,#petits div{animation-duration:.01s,1.7s}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three/build/three.module.js","three/addons/":"./lib/three/examples/jsm/"}}</script>
+</head><body>
+<div id="hud" class="ecran">
+  <div class="bloc" id="hG"><span id="score">0</span><small id="serie">points</small></div>
+  <div class="bloc" id="hD"><span id="dist">0</span><small>mètres</small></div>
+  <div id="figure"><div id="fNom"></div><div id="fPts"></div></div><div id="petits"></div><div id="info"></div>
+  <div id="retro"><span id="retroD"></span></div>
+  <div id="jauges"><div id="gA"><span id="gAt">Avalanche</span><div class="jauge"><i id="jA"></i></div></div><div>Adrénaline<div class="jauge"><i id="jB"></i></div></div></div>
+  <div id="vitesse"><span id="vit">0</span><small>km/h</small></div>
+</div>
+<div id="tactile" class="ecran"><div id="joy"><i></i></div><button class="tb" id="tPause">II</button><button class="tb" id="tBoost">Turbo</button><button class="tb" id="tGrab">Grab</button><button class="tb" id="tSaut">Saut</button></div>
+<main id="menu" class="ecran on actif"><div class="col">
+  <h1>Poudreuse</h1>
+  <p class="chapo">Une montagne sans fin. Saute par-dessus les chalets, glisse sur les barres, et ne te retourne pas trop longtemps.</p>
+  <div class="choix"><span>Descente</span><div class="opts" id="oMode"></div></div>
+  <div class="choix"><span>Temps</span><div class="opts" id="oTemps"></div></div>
+  <div class="choix"><span>Tenue</span><div class="opts" id="oTenue"></div></div>
+  <div class="choix"><span>Image</span><div class="opts" id="oImage"></div></div>
+  <button class="go" id="go" disabled>La neige tombe…</button>
+  <p class="rec" id="record"></p>
+  <details class="clavier"><summary>Commandes au clavier</summary><dl class="touches">
+    <dt>← →</dt><dd>tourner, et vriller en l'air</dd><dt>↑ ↓</dt><dd>foncer ou freiner, et salto avant ou arrière en l'air</dd>
+    <dt>Espace</dt><dd>maintenir pour s'accroupir, relâcher pour sauter</dd><dt>E R F G</dt><dd>grabs en l'air : Indy, Méthode, Nose, Tail</dd>
+    <dt>Maj</dt><dd>turbo, avec l'adrénaline gagnée en figures</dd><dt>V</dt><dd>regarder derrière</dd><dt>P</dt><dd>pause</dd><dt>M</dt><dd>musique</dd></dl></details>
+</div></main>
+<div id="pause" class="ecran feuille"><div><h2>Pause</h2><button class="go" id="reprendre">Reprendre</button><button class="sec" id="recommencer">Recommencer</button><button class="sec" id="versMenu">Terminer la descente</button></div></div>
+<div id="fin" class="ecran feuille"><div><h2 id="finT"></h2><p id="finP"></p><dl id="bilan"></dl><button class="go" id="rejouer">Repartir du sommet</button><button class="sec" id="finMenu">Changer de réglages</button></div></div>
+<script type="module" src="js/jeu.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));</script>
+</body></html>
