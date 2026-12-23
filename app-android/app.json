@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Poudreuse",
+    "slug": "poudreuse",
+    "owner": "potronjm",
+    "version": "1.0.0",
+    "orientation": "landscape",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0c1c30",
+    "android": {
+      "package": "com.potronjm.poudreuse",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundColor": "#2c60b0"
+      }
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#0c1c30"
+        }
+      ]
+    ]
+  }
+}

@@ -84,6 +84,8 @@ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(etat=
   if(e.code==='KeyP'||e.code==='Escape'){if(etat==='jeu')pause(true);else if(etat==='pause')pause(false);}if(e.code==='KeyM'&&etat!=='menu')info(sons.basculerMusique()?'Musique':'Musique coupée',1);
   if(e.code==='Enter'&&etat==='fin'&&document.activeElement?.tagName!=='BUTTON')lancer();});
 addEventListener('keyup',e=>{T[e.code]=false;});addEventListener('blur',()=>{for(const k in T)T[k]=false;if(etat==='jeu'&&!window.__essai)pause(true);});
+// téléphone en veille ou application en arrière-plan : pause et silence, puis le son revient avec l'écran
+addEventListener('visibilitychange',()=>{if(document.hidden){if(etat==='jeu'&&!window.__essai)pause(true);sons.pause(true);}else if(etat!=='pause')sons.pause(false);});
 function commandes(){const s=window.__cmd;if(s){Object.assign(C,{x:0,y:0,saut:false,turbo:false,grab:null,der:false},s);return;}
   C.x=clamp((T.ArrowRight||T.KeyD?1:0)-(T.ArrowLeft||T.KeyA?1:0)+tact.x,-1,1);C.y=clamp((T.ArrowUp||T.KeyW?1:0)-(T.ArrowDown||T.KeyS?1:0)+tact.y,-1,1);C.saut=!!T.Space||tact.saut;C.turbo=!!(T.ShiftLeft||T.ShiftRight)||tact.turbo;C.der=!!T.KeyV;
   C.grab=null;for(const k in TG)if(T[k])C.grab=TG[k];if(tact.grab)C.grab=Math.abs(tact.x)>Math.abs(tact.y)?(tact.x>.3?'indy':tact.x<-.3?'methode':'indy'):tact.y>.3?'nose':tact.y<-.3?'tail':'indy';}
@@ -234,7 +236,7 @@ function depart(){J.stats={chutes:0,toits:0,loups:0,rails:0,vus:0};Object.assign
 function montagne(){W.nouvelleMontagne(scene,(Math.random()*1e6)|0);depart();W.majMonde(J.d,true);if(reg.temps==='variable')iTemps=0;ciel.choisir(reg.temps==='variable'?ORDRE[0]:reg.temps,true);}
 const ecran=(...n)=>{for(const e of['menu','hud','pause','fin','tactile']){$(e).classList.toggle('on',n.includes(e));$(e).classList.toggle('actif',n.includes(e)&&e!=='hud');}};
 function lancer(){sons.init();document.activeElement?.blur();if(etat==='fin'||etat==='pause')montagne();etat='jeu';J.v=6;K.init=K.lInit=false;ecran('hud','tactile');sons.pause(false);info(MOBILE?'Maintiens « Saut », puis relâche au bord du tremplin':'Maintiens Espace, puis relâche au bord du tremplin',4);
-  if(MOBILE&&!document.fullscreenElement)document.documentElement.requestFullscreen?.({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});}
+  if(MOBILE&&!window.ReactNativeWebView&&!document.fullscreenElement)document.documentElement.requestFullscreen?.({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});}
 function pause(p){if(p&&etat==='jeu'){etat='pause';ecran('hud','pause');sons.pause(true);$('reprendre').focus();}else if(!p&&etat==='pause'){etat='jeu';ecran('hud','tactile');sons.pause(false);document.activeElement?.blur();}}
 const nb=n=>Math.round(n).toLocaleString('fr-FR');
 function terminer(titre,texte){etat='fin';sons.pause(false);sons.silence();const cle='rec_'+reg.mode,r=lire(cle,{score:0,dist:0}),neuf=J.score>r.score;ecrire(cle,{score:Math.max(r.score,J.score),dist:Math.max(r.dist,J.d)});$('finT').textContent=titre;$('finP').textContent=neuf&&J.score>0?'Nouveau record !':texte;

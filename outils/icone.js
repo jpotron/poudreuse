@@ -27,4 +27,7 @@ function render(N,k,file,dir=OUT){const S=3,buf=Buffer.alloc(N*N*4);
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){let r=0,g=0,b=0;for(let sy=0;sy<S;sy++)for(let sx=0;sx<S;sx++){const c=colorAt((i+(sx+.5)/S)/N,(j+(sy+.5)/S)/N,k);r+=c[0];g+=c[1];b+=c[2];}
     const o=(j*N+i)*4;buf[o]=r/(S*S);buf[o+1]=g/(S*S);buf[o+2]=b/(S*S);buf[o+3]=255;}
   fs.writeFileSync(path.join(dir,file),png(N,N,buf));console.log(file);}
-render(192,.92,'icone-192.png');render(512,.92,'icone-512.png');render(512,.74,'icone-maskable-512.png');
+if(process.argv[2]==='app'){ // icônes de l'application Android
+  const A=path.join(__dirname,'..','app-android','assets');
+  render(1024,.92,'icon.png',A);render(1024,1,'android-icon-foreground.png',A);render(512,.92,'splash-icon.png',A);
+}else{render(192,.92,'icone-192.png');render(512,.92,'icone-512.png');render(512,.74,'icone-maskable-512.png');}
