@@ -29,5 +29,5 @@ function render(N,k,file,dir=OUT){const S=3,buf=Buffer.alloc(N*N*4);
   fs.writeFileSync(path.join(dir,file),png(N,N,buf));console.log(file);}
 if(process.argv[2]==='app'){ // icônes de l'application Android
   const A=path.join(__dirname,'..','app-android','assets');
-  render(1024,.92,'icon.png',A);render(1024,1,'android-icon-foreground.png',A);render(512,.92,'splash-icon.png',A);
+  render(1024,.92,'icon.png',A);render(1024,.64,'android-icon-foreground.png',A);render(512,.92,'splash-icon.png',A);
 }else{render(192,.92,'icone-192.png');render(512,.92,'icone-512.png');render(512,.74,'icone-maskable-512.png');}
