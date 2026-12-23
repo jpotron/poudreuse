@@ -27,7 +27,7 @@ function peau(prims,min,max,pas,k){
     const t=Object.entries(W).sort((a,b)=>b[1]-a[1]).slice(0,4),S=t.reduce((s,q)=>s+q[1],0);t.forEach((q,j)=>{si[i*4+j]=+q[0];sw[i*4+j]=q[1]/S;});}
   const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));ge.setAttribute('normal',new THREE.BufferAttribute(nor,3));ge.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));ge.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));ge.setIndex(idx);
   return{ge,dom,pos,nor};}
-const _X=V(),_Y=V(),_Z=V();
+const _X=V(),_Y=V(),_Z=V(),qI=new THREE.Quaternion(),qD=new THREE.Quaternion(),eT=new THREE.Euler();
 function repere(out,a,b,pole){_Y.subVectors(b,a).normalize();_Z.copy(pole).addScaledVector(_Y,-pole.dot(_Y));if(_Z.lengthSq()<1e-6)_Z.set(0,0,1).addScaledVector(_Y,-_Y.z);_Z.normalize();_X.crossVectors(_Y,_Z);return out.makeBasis(_X,_Y,_Z).setPosition(a);}
 // squelette « à plat » : chaque os est posé directement entre deux points
 class Os{constructor(groupe,liste){this.os=liste.map(([a,b,p])=>{const o=new THREE.Bone();o.matrixAutoUpdate=false;repere(o.matrix,v3(a),v3(b),v3(p));groupe.add(o);return o;});this.sq=new THREE.Skeleton(this.os,this.os.map(o=>o.matrix.clone().invert()));}
@@ -77,21 +77,31 @@ export function creerRider(tenue){
   const H={veste:0,bande:0,pant:0,casque:0,noir:0x15181d,peau:0xd9a27c},C=new THREE.Color(),C2=new THREE.Color();
   const api={g,ver,habiller(t){Object.assign(H,t);for(let i=0;i<N;i++){let k=P[dom[i]].t;const y=pos[i*3+1];if(k==='veste'&&Math.abs(pos[i*3])<.012&&pos[i*3+2]>0&&y<1.5&&y>.9)k='noir';if(k==='veste'&&y<.9)k='pant';C.setHex(H[k]);if(k==='veste'&&Math.abs(pos[i*3])<.42){const e=Math.abs(y-1.265-Math.abs(pos[i*3])*.35);C.lerp(C2.setHex(H.bande),clamp((.046-e)/.018,0,1));}const o=k==='veste'?lerp(.86,1,clamp((y-.85)*2.4,0,1)):1;col.setXYZ(i,C.r*o,C.g*o,C.b*o);}col.needsUpdate=true;
       if(planche)g.remove(planche);planche=creerPlanche(t);g.add(planche);api.planche=planche;},
-    // état de pose (tout est amorti dans le temps)
-    p:{acc:.35,tw:.35,pen:0,av:0,regard:1,m0:V(.28,.98,-.62),m1:V(.1,1.0,.62),cambre:0},
-    viser(c,k,dt){const p=api.p;for(const n of['acc','tw','pen','av','regard','cambre'])p[n]=amorti(p[n],c[n]??0,k,dt);p.m0.lerp(c.m0,1-Math.exp(-k*dt));p.m1.lerp(c.m1,1-Math.exp(-k*dt));},
-    poser(){const p=api.p,hh=lerp(.9,.47,p.acc),hip=V(-.05-.13*p.acc+p.pen*.05,hh,p.av*.17);
-      const dir=V(.16+.5*p.acc-p.cambre*.7,1,-.1+p.av*.55).normalize(),fa=(a)=>V(Math.cos(a),0,-Math.sin(a)),ax=(a)=>V(-Math.sin(a),0,-Math.cos(a));
-      const taille=hip.clone().addScaledVector(dir,.17).add(V(-.015,0,0)),d2=dir.clone().add(V(.1*p.acc-.35*p.cambre,0,-.03)).normalize(),cou=taille.clone().addScaledVector(d2,.34),f0=fa(p.tw*.45),f1=fa(p.tw),a0=ax(p.tw*.45),a1=ax(p.tw);
+    // état de pose (tout est amorti dans le temps). rx, ry, rz : la planche pivote sous le corps ; p0, p1 : la main tient la planche
+    p:{acc:.35,tw:.35,pen:0,av:0,regard:1,m0:V(.28,.98,-.62),m1:V(.1,1.0,.62),cambre:0,rx:0,ry:0,rz:0,p0:0,p1:0,tete:0,bas:0},qT:new THREE.Quaternion(),
+    viser(c,k,dt){const p=api.p;for(const n of['acc','tw','pen','av','regard','cambre','rx','ry','rz','p0','p1','tete','bas'])p[n]=amorti(p[n],c[n]??0,k,dt);p.m0.lerp(c.m0,1-Math.exp(-k*dt));p.m1.lerp(c.m1,1-Math.exp(-k*dt));},
+    poser(){const p=api.p;api.qT.setFromEuler(eT.set(p.rx,p.ry,p.rz,'YXZ'));qI.copy(api.qT).invert();qD.identity().slerp(qI,.5);const R=v=>v.applyQuaternion(qI);
+      const hh=lerp(.9,.47,p.acc),h0=V(-.05-.13*p.acc+p.pen*.05,hh,p.av*.17),pied=V(0,.14,0),hip=h0.clone().sub(pied).applyQuaternion(qD).add(pied);
+      const dir=R(V(.16+.5*p.acc-p.cambre*.7,1,-.1+p.av*.55).normalize()),fa=a=>R(V(Math.cos(a),0,-Math.sin(a))),ax=a=>R(V(-Math.sin(a),0,-Math.cos(a)));
+      const f0=fa(p.tw*.45),f1=fa(p.tw),a0=ax(p.tw*.45),a1=ax(p.tw),d2=dir.clone().add(R(V(.1*p.acc-.35*p.cambre,0,-.03))).normalize(),taille=V(),cou=V(),eps=[V(),V()];
+      const mains=[p.m0,p.m1].map((m,i)=>R(m.clone().sub(h0)).add(hip).lerp(m,i?p.p1:p.p0));
+      // le buste se penche jusqu'à ce que la main atteigne vraiment la planche
+      for(let n=0;n<6;n++){taille.copy(hip).addScaledVector(dir,.17);cou.copy(taille).addScaledVector(d2,.34);let ok=true;
+        for(const i of[0,1]){eps[i].copy(taille).addScaledVector(d2,.31).addScaledVector(a1,i?-.18:.18);const w=i?p.p1:p.p0,v=mains[i].clone().sub(eps[i]),l=v.length();if(w>.05&&l>.56){const f=(l-.56)*2.1*w;v.divideScalar(l);dir.addScaledVector(v,f*.8).normalize();d2.addScaledVector(v,f).normalize();ok=false;}}if(ok)break;}
       sq.poser(0,hip,taille,f0);sq.poser(1,taille,cou,f1);
-      const th=cou.clone().addScaledVector(d2,.045),up=d2.clone().multiplyScalar(.35).add(V(0,.75,0)).normalize(),vis=V(.35,-.12,-1.05*p.regard);sq.poser(2,th,th.clone().addScaledVector(up,.25),vis);
+      const haut=R(V(0,.75,0)),th=cou.clone().addScaledVector(d2,.045),up=d2.clone().multiplyScalar(.4).add(haut).normalize(),t=p.tete,vx=.35,vz=-1.05*p.regard,vis=R(V(vx*Math.cos(t)+vz*Math.sin(t),-.12-p.bas,vz*Math.cos(t)-vx*Math.sin(t)));sq.poser(2,th,th.clone().addScaledVector(up,.25),vis);
       for(const i of[0,1]){const s=i?-1:1,z=i?.27:-.27,o=i?-.12:.26;
-        const orteil=V(Math.cos(o),0,-Math.sin(o)*1),che=V(-.045,.155,z).addScaledVector(orteil,.0),h=hip.clone().addScaledVector(a0,s*.1),ge=V();genou(h,che,.412,.4,V(1,.15,(i?.32:-.42)),ge);
+        const orteil=V(Math.cos(o),0,-Math.sin(o)),che=V(-.045,.155,z),h=hip.clone().addScaledVector(a0,s*.1),ge=V();genou(h,che,.412,.4,V(1,.15,i?.32:-.42),ge);
         sq.poser(7+i,h,ge,V(1,.3,0));sq.poser(9+i,ge,che,V(1,.2,0));sq.poser(11+i,che.clone().addScaledVector(orteil,-.02),che.clone().addScaledVector(orteil,.15).add(V(0,-.06,0)),V(0,1,0));
-        const ep=taille.clone().addScaledVector(d2,.31).addScaledVector(a1,s*.18),ma=(i?p.m1:p.m0).clone(),co=V();genou(ep,ma,.268,.325,V(-.55,-.75,i?.35:-.25),co);sq.poser(3+i,ep,co,f1);sq.poser(5+i,co,ma,f1);}}};
+        const ma=mains[i],co=V(),lib=1-(i?p.p1:p.p0);genou(eps[i],ma,.268,.325,R(V(-.55*lib+.25*(1-lib),-.75*lib,i?.35+.5*(1-lib):-.25-.5*(1-lib))),co);sq.poser(3+i,eps[i],co,f1);sq.poser(5+i,co,ma,f1);}}};
   api.habiller(tenue);api.poser();return api;}
 // cibles des mains pour les grabs (planche : avant = -z, orteils = +x)
-export const GRABS={indy:{nom:'Indy',m0:V(-.35,1.05,-.72),m1:V(.17,.05,.06),acc:1,tw:.5,cambre:0,av:0},methode:{nom:'Méthode',m0:V(-.16,.05,-.02),m1:V(-.15,1.35,.75),acc:.95,tw:-.35,cambre:.85,av:0},nose:{nom:'Nose grab',m0:V(.12,.07,-.63),m1:V(-.1,1.1,.6),acc:1.05,tw:.25,cambre:0,av:-1.3},tail:{nom:'Tail grab',m0:V(.05,1.2,-.75),m1:V(.12,.07,.63),acc:1.05,tw:.1,cambre:0,av:1.3}};
+// rx > 0 : spatule vers le haut ; rz > 0 : carre des orteils vers le haut ; ry : planche tournée sous le corps
+export const GRABS={
+  indy:{nom:'Indy',m0:V(-.2,1.12,-.72),m1:V(.16,.055,.05),p1:1,acc:.98,tw:.35,rz:.42,ry:-.3,rx:.12,tete:.1,bas:.2},
+  methode:{nom:'Méthode',m0:V(-.155,.05,-.1),m1:V(.1,1.3,.72),p0:1,acc:.92,tw:-.15,cambre:.55,rz:-.95,ry:.5,rx:.1,tete:.25},
+  nose:{nom:'Nose grab',m0:V(.05,.13,-.7),m1:V(-.15,1.12,.72),p0:1,acc:.95,tw:.2,av:-.35,rx:.55,rz:.08,bas:.25},
+  tail:{nom:'Tail grab',m0:V(.0,1.18,-.74),m1:V(.05,.13,.7),p1:1,acc:.95,tw:.05,av:.35,rx:-.55,rz:.08,bas:.1}};
 
 // ================== LOUP ==================
 export function creerLoup(){

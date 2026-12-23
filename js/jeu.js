@@ -152,7 +152,7 @@ function pasAir(dt){J.air+=dt;J.vy-=GA*dt;J.th+=C.x*.12*dt;const h=Math.hypot(J.
   // vrilles : libres tant qu'on appuie, puis l'assistance remet la planche dans l'axe
   if(Math.abs(cx)>.15)J.vs=amorti(J.vs,-cx*7.4,6,dt);else{const v=Math.round((J.spin+J.vs*.16)/PI)*PI;J.vs=amorti(J.vs,clamp((v-J.spin)*7,-7,7),9,dt);}
   if(Math.abs(cy)>.3)J.vf=amorti(J.vf,-cy*6.3,6,dt);else{const v=Math.round((J.flip+J.vf*.2)/TAU)*TAU;J.vf=amorti(J.vf,clamp((v-J.flip)*6,-6.3,6.3),9,dt);}
-  J.spin+=J.vs*dt;J.flip+=J.vf*dt;J.tour-=J.vs*dt;J.salto+=J.vf*dt;J.grab=J.air>.12&&J.tl>.12?C.grab:null;if(J.grab)J.grabs[J.grab]=(J.grabs[J.grab]||0)+dt;
+  J.spin+=J.vs*dt;J.flip+=J.vf*dt;J.tour-=J.vs*dt;J.salto+=J.vf*dt;J.grab=J.air>.1&&J.tl>.24?C.grab:null;if(J.grab)J.grabs[J.grab]=(J.grabs[J.grab]||0)+dt;
   const c=W.troncons.get(Math.floor(J.d/W.L));if(c)for(const o of c.objets)if(o.type==='chalet'&&!o.vole&&J.air>.2){W.locale(o,J.x,J.d);if(o.s>1&&o.s<o.Lr&&Math.abs(o.w)<o.La/2&&J.y>o.haut-1.2){o.vole=true;if(!o.pose)bonus('Par-dessus le toit !',600,'toits');}}
   if(L.on&&!L.saute&&Math.hypot(L.x-J.x,L.d-J.d)<2.4&&J.y-L.y>1){L.saute=true;bonus('Par-dessus le loup !',800,'loups');}
   if(accrocher(J.x,J.d,J.y,J.vy))return;const S=W.sol(J.x,J.d,J.y+Math.max(0,-J.vy*dt));if(J.y<=S.y&&J.air>.03)atterrir(S);}
@@ -191,17 +191,29 @@ function majLoup(dt){if(!L.on){if(etat==='jeu'&&J.d>prochLoup){prochLoup=J.d+550
 const mX=V(),mY=V(),mZ=V(),mm=new THREE.Matrix4(),qb=new THREE.Quaternion(),q1=new THREE.Quaternion(),AX=V(1,0,0),AY=V(0,1,0),AZ=V(0,0,1),nor=V();
 const POS={ride:{acc:.36,tw:.45,m0:V(.3,1.0,-.62),m1:V(.12,1.02,.6)},tuck:{acc:.82,tw:.75,m0:V(.42,.74,-.42),m1:V(.38,.74,.0)},charge:{acc:.98,tw:.3,m0:V(.35,.62,-.6),m1:V(-.1,.72,.66)},air:{acc:.6,tw:.35,m0:V(.12,1.2,-.78),m1:V(.02,1.18,.78)},rail:{acc:.55,tw:.25,m0:V(.12,1.12,-.8),m1:V(.02,1.15,.8)},chute:{acc:.75,tw:0,m0:V(.2,1.25,-.7),m1:V(.3,1.1,.72)}};
 const cib={m0:V(),m1:V()};
+// positions en l'air : on se déplie à l'impulsion, le corps mène la rotation, puis les jambes se tendent pour la réception
+const air={m0:V(),m1:V()},melange=(o,c,k)=>{if(k<=0)return;for(const n of['acc','tw','av','cambre','rx','ry','rz','p0','p1','tete','bas'])o[n]=lerp(o[n]||0,c[n]||0,k);o.m0.lerp(c.m0,k);o.m1.lerp(c.m1,k);};
+const PA={pop:{acc:.04,tw:.3,cambre:.22,m0:V(.12,1.52,-.5),m1:V(.02,1.45,.5),bas:-.1},vol:{acc:.17,tw:.3,rx:.1,m0:V(.1,1.34,-.74),m1:V(.0,1.22,.74),bas:.25},
+  vrille:{acc:.42,tw:.2,m0:V(.36,1.12,-.3),m1:V(.32,1.1,.26)},boule:{acc:1.02,tw:.1,m0:V(.33,.62,-.36),m1:V(.33,.62,.36),bas:.5},recep:{acc:.2,tw:.4,rx:-.12,m0:V(.2,1.14,-.74),m1:V(.08,1.16,.74),bas:.75}};
+function poseAir(){const a=J.air,v=clamp(J.vs/7.4,-1,1),f=clamp(Math.abs(J.vf)/6.3,0,1);Object.assign(air,{acc:0,tw:0,av:0,cambre:0,rx:0,ry:0,rz:0,p0:0,p1:0,tete:0,bas:0});melange(air,J.tl0<.7?PA.recep:PA.vol,1);
+  // petit « shifty » de style quand on vole droit
+  const calme=(1-Math.abs(v))*(1-f)*smooth(.5,1,J.tl0);air.ry+=Math.sin(a*2.6)*.38*calme;air.tw-=Math.sin(a*2.6)*.3*calme;
+  melange(air,PA.vrille,Math.abs(v));air.tw+=v*.75;air.tete=v*.85;air.ry-=v*.22;const c=Math.cos(v*.5),s=Math.sin(v*.5);for(const m of[air.m0,air.m1])m.set(m.x*c+m.z*s,m.y,m.z*c-m.x*s);
+  melange(air,PA.boule,f*smooth(.1,.38,a));if(J.vf>1)air.cambre+=.5*f*(1-smooth(.15,.45,a));
+  if(J.grab){const h=J.grabs[J.grab]||0,g=GRABS[J.grab],st=lerp(.55,1.08,smooth(.05,.6,h));melange(air,g,1);air.rx*=st;air.ry*=st;air.rz*=st;air.tw+=v*.2;}
+  melange(air,PA.pop,(1-smooth(.1,.3,a))*(J.grab?.4:1)*(J.tl0>.7?1:.5));if(!J.grab)melange(air,PA.recep,smooth(.42,.12,J.tl)*(1-f*.5));return air;}
 function placer(dt){const sx=Math.sin(J.th),cz=-Math.cos(J.th);
   if(J.mode==='sol'||J.mode==='chute'){const a=W.pente(J.o,J.x,J.d,1,0,.5),b=W.pente(J.o,J.x,J.d,0,1,.5);nor.set(-a,1,b).normalize();}else if(J.mode==='rail'){const p=J.vy/J.v;nor.set(-p*sx,1,-p*cz).normalize();}else{const p=clamp(J.vy/Math.max(6,Math.hypot(J.vx,J.vd)),-.75,.35)*.75;nor.set(-p*sx,1,-p*cz).normalize();}
   J.n.lerp(nor,1-Math.exp(-dt*(J.mode==='air'?4:16))).normalize();mZ.set(-sx,0,-cz);mZ.addScaledVector(J.n,-mZ.dot(J.n)).normalize();mX.crossVectors(J.n,mZ);qb.setFromRotationMatrix(mm.makeBasis(mX,J.n,mZ));
   J.pen=amorti(J.pen,J.mode==='sol'?J.virage*clamp(J.v/26,.15,1)*.72:J.mode==='air'?-J.vs*.035:0,9,dt);
-  const p=rider.p,hc=lerp(.86,.55,p.acc);J.q.copy(qb).multiply(q1.setFromAxisAngle(AZ,-J.pen)).multiply(q1.setFromAxisAngle(AX,J.flip)).multiply(q1.setFromAxisAngle(AY,J.spin));
-  const g=rider.g;g.quaternion.copy(J.q);const piv=J.mode==='air'||J.mode==='chute'?1:0;J.piv=amorti(J.piv||0,piv,10,dt);mY.set(0,hc,0).applyQuaternion(J.q);g.position.set(J.x,J.y,-J.d).addScaledVector(J.n,hc*J.piv+.02).addScaledVector(mY,-J.piv);if(J.mode==='air')g.position.y+=.12*J.piv;
+  const p=rider.p,hc=lerp(.86,.55,p.acc);J.q.copy(qb).multiply(q1.setFromAxisAngle(AZ,-J.pen)).multiply(q1.setFromAxisAngle(AX,J.flip)).multiply(q1.setFromAxisAngle(AY,J.spin)).multiply(rider.qT);
+  const g=rider.g;g.quaternion.copy(J.q);const piv=J.mode==='air'||J.mode==='chute'?1:0;J.piv=amorti(J.piv||0,piv,10,dt);mY.set(0,hc,0).applyQuaternion(J.q);g.position.set(J.x,J.y,-J.d).addScaledVector(J.n,hc*J.piv+.02).addScaledVector(mY,-J.piv);// en l'air, ce sont les genoux qui remontent la planche vers le corps
+  if(J.mode==='air')J.leve=amorti(J.leve||0,1,8,dt);else J.leve=amorti(J.leve||0,0,14,dt);g.position.y+=(.86-lerp(.9,.47,p.acc))*.85*J.leve;
   if(J.mode==='chute')g.position.y+=.25;
-  let c;if(J.mode==='chute')c=POS.chute;else if(J.mode==='air')c=J.grab?GRABS[J.grab]:POS.air;else if(J.mode==='rail')c=C.saut?POS.charge:POS.rail;else c=C.saut?POS.charge:C.y>.3||J.turbo?POS.tuck:POS.ride;
-  const k=J.mode==='sol'?Math.abs(J.virage):0;cib.acc=clamp(c.acc+k*.22+J.compress*.55,0,1.02);cib.tw=c.tw;cib.cambre=c.cambre||0;cib.av=(c.av||0)+(J.mode==='rail'?(C.y>.3?-1.2:C.y<-.3?1.2:0):0);cib.pen=J.virage*Math.cos(J.spin)*(J.mode==='sol'?1.6:0);cib.regard=J.mode==='sol'||J.mode==='rail'?(Math.cos(J.spin)>=-.05?1:-1):1;cib.m0.copy(c.m0);cib.m1.copy(c.m1);
-  const t=ciel.U.t.value,o=.03+J.v*.0008;cib.m0.y+=Math.sin(t*3.1)*o+k*.12;cib.m1.y+=Math.sin(t*2.7+1)*o+k*.2;if(J.mode==='chute'){cib.m0.y+=Math.sin(t*13)*.35;cib.m1.y+=Math.cos(t*11)*.35;}if(J.mode==='air'&&!J.grab){const f=clamp(Math.abs(J.vs)/7,0,1);cib.m0.lerp(V(.35,.95,-.35),f*.7);cib.m1.lerp(V(.35,.95,.3),f*.7);cib.acc=clamp(cib.acc+Math.abs(J.vf)*.05,0,1);}
-  rider.viser(cib,J.grab?13:9,dt);rider.poser();
+  let c;if(J.mode==='chute')c=POS.chute;else if(J.mode==='air')c=poseAir();else if(J.mode==='rail')c=C.saut?POS.charge:POS.rail;else c=C.saut?POS.charge:C.y>.3||J.turbo?POS.tuck:POS.ride;
+  const k=J.mode==='sol'?Math.abs(J.virage):0;cib.acc=clamp(c.acc+k*.22+J.compress*.55,0,1.02);cib.tw=c.tw+(J.mode==='sol'&&C.saut?C.x*.55:0);for(const n of['rx','ry','rz','p0','p1','tete','bas'])cib[n]=c[n]||0;cib.cambre=c.cambre||0;cib.av=(c.av||0)+(J.mode==='rail'?(C.y>.3?-1.2:C.y<-.3?1.2:0):0);cib.pen=J.virage*Math.cos(J.spin)*(J.mode==='sol'?1.6:0);cib.regard=J.mode==='sol'||J.mode==='rail'?(Math.cos(J.spin)>=-.05?1:-1):1;cib.m0.copy(c.m0);cib.m1.copy(c.m1);
+  const t=ciel.U.t.value,o=.03+J.v*.0008;cib.m0.y+=Math.sin(t*3.1)*o+k*.12;cib.m1.y+=Math.sin(t*2.7+1)*o+k*.2;if(J.mode==='chute'){cib.m0.y+=Math.sin(t*13)*.35;cib.m1.y+=Math.cos(t*11)*.35;}
+  rider.viser(cib,J.mode==='air'?(J.air<.2?15:J.grab?11:8.5):9,dt);rider.poser();
   // neige soulevée
   if(J.mode==='sol'&&etat!=='menu'){const f=Math.abs(J.virage)*clamp(J.v/20,0,1.4)+(C.y<-.3&&J.v>4?1.3:0);J.pg=(J.pg||0)+dt*(J.v*1.2+f*(LEGER?80:210));const cote=Math.sign(J.virage)||1;while(J.pg>1){J.pg--;const r=Math.random(),l=(r-.5)*1.4;const cr=Math.cos(J.th),sr=Math.sin(J.th);grain(J.x+Math.sin(J.th)*l-cote*cr*.12,J.y+.04,-(J.d+Math.cos(J.th)*l)-cote*sr*.12,J.vx*.5-cote*cr*(1+f*4.5)*Math.random(),.6+f*3.4*Math.random(),-J.vd*.5-cote*sr*(1+f*4.5)*Math.random(),.07+Math.random()*(.1+f*.32),.35+Math.random()*(.3+f*.45),.35+f*.4,7,2.2);}}
   if(J.turbo&&Math.random()<.7)grain(J.x+(Math.random()-.5)*.6,J.y+.2,-J.d+.8,J.vx*.4,1.5+Math.random()*2,-J.vd*.4,.5,.8,.5,2,3);}
@@ -209,11 +221,11 @@ function placer(dt){const sx=Math.sin(J.th),cz=-Math.cos(J.th);
 // ---------- caméra ----------
 const K={th:0,p:V(),l:V(),init:false,fov:66,dist:6};
 function camera(dt){const cible=J.mode==='rail'?J.rail.al:J.th;K.th+=(cible-K.th)*(1-Math.exp(-dt*(J.mode==='air'?2:3.6)));J.regardDer=amorti(J.regardDer,C.der||J.fini?1:0,9,dt);
-  const air=J.mode==='air'?1:0;K.dist=amorti(K.dist,(MOBILE?5.2:4.5)+J.v*.038+air*1.3,3,dt);const ht=1.85+air*.6,a=K.th+(J.mode==='rail'?.35:0)+J.regardDer*PI,sx=Math.sin(a),cd=Math.cos(a);
-  const x=J.x-sx*K.dist,d=J.d-cd*K.dist;const pente=W.pente(null,J.x,J.d,Math.sin(K.th),Math.cos(K.th),6);let y=J.y+ht-pente*K.dist*(J.regardDer>.5?-.5:.72);const s=W.sol(x,d,y+3).y;y=Math.max(y,s+1);if(J.regardDer>.5)y=Math.max(y,J.y+1.2);
+  const air=J.mode==='air'?1:0;K.gros=amorti(K.gros||0,air&&J.tl0>1.1&&J.tl>.4?1:0,2.8,dt);K.dist=amorti(K.dist,(MOBILE?5.2:4.5)+J.v*.038+air*.35,3,dt);const ht=1.85+air*.6-K.gros*.5,a=K.th+(K.cote=amorti(K.cote||0,J.mode==='rail'?-.4:J.mode==='air'&&J.tl0>1.1&&J.tl>.45?-.62:0,2.6,dt))+J.regardDer*PI,sx=Math.sin(a),cd=Math.cos(a);
+  const dc=K.dist-K.gros*1.25,x=J.x-sx*dc,d=J.d-cd*dc;const pente=W.pente(null,J.x,J.d,Math.sin(K.th),Math.cos(K.th),6);let y=J.y+ht-pente*K.dist*(J.regardDer>.5?-.5:.72);const s=W.sol(x,d,y+3).y;y=Math.max(y,s+1);if(J.regardDer>.5)y=Math.max(y,J.y+1.2);
   const p=V(x,y,-d);if(!K.init){K.p.copy(p);K.init=true;}K.p.x=p.x;K.p.z=p.z;K.p.y=amorti(K.p.y,p.y,air?7:11,dt);if(Math.abs(K.p.y-p.y)>5)K.p.y=p.y+Math.sign(K.p.y-p.y)*5;K.p.y=Math.max(K.p.y,s+.7);
   secousse=Math.max(0,secousse-dt*1.6);const se=secousse*.28+Math.max(0,J.v-24)*.0011+(av.on?smooth(70,8,J.d-av.d)*.09:0),t=ciel.U.t.value*31;cam.position.copy(K.p).add(V(Math.sin(t)*se,Math.sin(t*1.31+1)*se,Math.sin(t*.83+2)*se));
-  const va=J.regardDer>.5?-3:7,l=V(J.x+Math.sin(K.th)*va,J.y+1.0+(J.regardDer>.5?.4:va*pente*.55),-(J.d+Math.cos(K.th)*va));if(!K.lInit){K.l.copy(l);K.lInit=true;}K.l.x=l.x;K.l.z=l.z;K.l.y=amorti(K.l.y,l.y,air?9:13,dt);if(Math.abs(K.l.y-l.y)>4)K.l.y=l.y+Math.sign(K.l.y-l.y)*4;
+  const va=J.regardDer>.5?-3:lerp(7,1.1,K.gros),l=V(J.x+Math.sin(K.th)*va,J.y+1.0+(J.regardDer>.5?.4:va*pente*.55),-(J.d+Math.cos(K.th)*va));if(!K.lInit){K.l.copy(l);K.lInit=true;}K.l.x=l.x;K.l.z=l.z;K.l.y=amorti(K.l.y,l.y,air?9:13,dt);if(Math.abs(K.l.y-l.y)>4)K.l.y=l.y+Math.sign(K.l.y-l.y)*4;
   cam.up.set(Math.sin(-J.pen*.12)*-Math.cos(K.th),1,0);cam.lookAt(K.l);K.fov=amorti(K.fov,(innerWidth<innerHeight?78:62)+clamp(J.v-8,0,34)*.5+(J.turbo?7:0),3,dt);cam.fov=K.fov;cam.updateProjectionMatrix();}
 function cameraMenu(dt){const t=temps*.07;K.init=K.lInit=false;const a=2.55+Math.sin(t)*.35,r=innerWidth<700?5.6:4.3;const x=J.x+Math.sin(a)*r,d=J.d-Math.cos(a)*r;cam.position.set(x,Math.max(J.y+1.35,W.hauteur(x,d)+.8),-d);const dr=V().set(J.x,J.y+.95,-J.d).sub(cam.position).normalize(),cote=dr.clone().cross(AY).normalize();cam.up.set(0,1,0);cam.lookAt(V(J.x,J.y+.95,-J.d).addScaledVector(cote,innerWidth<700?0:-1.25));cam.fov=44;cam.updateProjectionMatrix();}
 
@@ -265,4 +277,4 @@ function boucle(t){requestAnimationFrame(boucle);const brut=(t-dernier)/1000;der
   if(etat==='jeu'&&brut<.3&&!document.hidden){lent+=brut;if(++nIm>=100){const m=lent/nIm;lent=nIm=0;if(m>.024&&ratio>.7){ratio=Math.max(.7,ratio*.85);taille();}else if(m>.03&&effets){effets=false;renderer.setPixelRatio(ratio);}}}}
 montagne();
 taille();placer(.5);$('go').disabled=false;$('go').textContent='S\u2019élancer';afficherRecord();requestAnimationFrame(boucle);
-window.__jeu={J,L,av,C,W,cam,K,ciel,renderer,scene,rider,loup,reg,lancer,montagne,apparaitre,simuler,dessiner,terminer,etat:()=>etat};
+window.__jeu={J,L,av,C,W,cam,K,ciel,renderer,scene,rider,loup,reg,lancer,montagne,apparaitre,simuler,dessiner,terminer,placer,etat:()=>etat};
