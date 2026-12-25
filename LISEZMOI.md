@@ -1,0 +1,21 @@
+# Poudreuse — descente en snowboard sans fin
+
+**Jouer : https://jpotron.github.io/poudreuse/** · sur ce PC : `Jouer.bat` (http://localhost:8780)
+
+## Comment c'est fait
+- `moteur/` : moteur 3D commun à tous les jeux (lumière, ombres, rayons, halos, passage à l'écran, réglage de la fluidité). **Ne pas modifier ici** : c'est une copie de `E:\JM\Claude\Moteur commun\moteur`. Corriger là-bas, puis `node outils/partage.mjs copie poudreuse`.
+- `js/moteur.js`, `js/shaders.js` : ce qui est propre à ce jeu (neige, sapins en volume de près et en photo au loin, traces, personnages, rétroviseur).
+- `js/ciel.js` : les quatre ambiances. `rendu` règle l'image de chacune (clarté, contraste, teintes, rayons).
+- `js/monde.js` montagne et obstacles · `js/corps.js` snowboardeur et loup · `js/jeu.js` partie, commandes, affichage · `js/sons.js`.
+- three.js ne sert qu'aux calculs de formes ; il ne dessine rien.
+- Quatre niveaux d'image (Légère, Moyenne, Belle, Ultra), choisis d'après la puce ; la finesse s'ajuste pendant la descente. Si le plus bas peine encore, le niveau du dessous est pris au lancement suivant.
+
+## Contrôler après un changement (chacun moins d'une minute)
+Lancer `node serveur.js`, puis :
+- `sh outils/planche.sh index.html ultra essai` : seize vues, toujours les mêmes, dans `captures/` ; `REG="S.ton=[1,2,1.3,.5]"` devant pour essayer un réglage.
+- `sh outils/gros.sh index.html ultra essai couchant foret` : une seule vue en grand.
+- `sh outils/partie.sh ultra libre spin` : descente entière au pilote automatique.
+- `sh outils/vitesse.sh index.html leger` : temps de la puce graphique, avec et sans chaque partie.
+
+## Mise en ligne
+Commit puis `git push` ; le site et l'application se mettent à jour seuls. Changer `VERSION` dans `sw.js` quand `assets/` ou `lib/` changent, ou quand un fichier s'ajoute. Fabrication des images et modèles : `outils/atelier/LISEZMOI.md`.

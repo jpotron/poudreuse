@@ -2,7 +2,7 @@
 // Repère : x = largeur, d = distance descendue (z = -d), y = altitude. Cap θ : avant = (sin θ, -cos θ).
 import * as THREE from 'three';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
-import {clamp,lerp,smooth,V,hash,bruit,fbm,alea,MOBILE,LEGER} from './outils.js';
+import {clamp,lerp,smooth,V,hash,bruit,fbm,alea,NIV,LEGER} from './outils.js';
 import {OCT} from './moteur.js';
 
 export const L=120,PISTE=38;
@@ -53,7 +53,7 @@ function sapinGeo(sd,etages,parEtage){const r=alea(sd),P=[],N=[],TA=[],U=[],I=[]
   {const n=8,b=[];for(let i=0;i<=n;i++){const a=i/n*6.2832,D=V(Math.sin(a),.25,Math.cos(a));b.push([[.62,.75],[.36,3.1],[.11,5.4],[.03,7.4]].map(([r,y],k)=>som(V(D.x*r,y,D.z*r),D,.42+y*.06,D,-1,i&1?.05:.45,k&1?.92:.08)));}for(let i=0;i<n;i++)for(let k=0;k<3;k++)I.push(b[i][k],b[i+1][k],b[i][k+1],b[i+1][k],b[i+1][k+1],b[i][k+1]);}
   {const n=7,b=[];for(let i=0;i<=n;i++){const a=i/n*6.2832,D=V(Math.sin(a),0,Math.cos(a));b.push([som(V(D.x*.21,-.8,D.z*.21),D,.75,D,0,0,0),som(V(D.x*.10,3.2,D.z*.10),D,.25,D,0,0,0)]);}for(let i=0;i<n;i++)I.push(b[i][0],b[i+1][0],b[i][1],b[i+1][0],b[i+1][1],b[i][1]);}
   return{pos:new Float32Array(P),nor:new Int8Array(N),tan:new Int8Array(TA),uv:new Float32Array(U),idx:new Uint16Array(I)};}
-const rocheGeo=()=>{const g=mergeVertices((()=>{const q=new THREE.IcosahedronGeometry(1,MOBILE?3:5);q.deleteAttribute('normal');q.deleteAttribute('uv');return q;})(),1e-4),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.abs(2*fbm(x*1.3+9,z*1.3+y*1.7,3)-1),k=.70+.62*fbm(x*1.5+3,z*1.5+y*2.1,3)-.22*a,m=Math.max(Math.abs(x+.2*y),Math.abs(y),Math.abs(z-.15*x));const c=k*lerp(1,.86/m,.45);p.setXYZ(i,x*c,y*c*.82,z*c);}
+const rocheGeo=()=>{const g=mergeVertices((()=>{const q=new THREE.IcosahedronGeometry(1,NIV<1?3:5);q.deleteAttribute('normal');q.deleteAttribute('uv');return q;})(),1e-4),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.abs(2*fbm(x*1.3+9,z*1.3+y*1.7,3)-1),k=.70+.62*fbm(x*1.5+3,z*1.5+y*2.1,3)-.22*a,m=Math.max(Math.abs(x+.2*y),Math.abs(y),Math.abs(z-.15*x));const c=k*lerp(1,.86/m,.45);p.setXYZ(i,x*c,y*c*.82,z*c);}
   g.computeVertexNormals();const n=g.attributes.normal,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const X=Math.abs(n.getX(i)),Z=Math.abs(n.getZ(i));uv[i*2]=(X>Z?p.getZ(i):p.getX(i))*1.4;uv[i*2+1]=(p.getY(i)+.3*(X>Z?p.getX(i):p.getZ(i)))*1.4;}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));return g;};
 let mo=null,indT=null;
 export function preparer(moteur){mo=moteur;mo.sapins([1,2,3].map(s=>sapinGeo(s*31,LEGER?13:15,LEGER?7:9)));fondre(rocheGeo(),new THREE.Matrix4(),M(2,[1.95,1.95,2.0],.9,1));mo.roche=versModele(mo);
@@ -136,7 +136,7 @@ function* creer(k){const D=k*L,c={k,D,yr:hauteur(axe(D),D),objets:[],rails:[],ar
   const r=alea(graine*13+k*7717+5e5),q=new THREE.Quaternion(),e=new THREE.Euler();
   const libre=(x,d,m)=>c.objets.every(o=>{locale(o,x,d);const Lo=o.type==='chalet'?o.Lr:o.Lo;return Math.abs(o.w)>(o.La||6)/2+m||o.s<-26||o.s>Lo+4;})&&c.rails.every(o=>{locale(o,x,d);return Math.abs(o.w)>m+1||o.s<-20||o.s>o.Lo+14;});
   const planter=(u,d,s)=>{const x=axe(d)+u,y=hauteur(x,d);const pe=Math.hypot(hauteur(x+1,d)-y,hauteur(x,d+1)-y);if(pe>1.15||!libre(x,d,2.5))return;r();lis.push(x,y-.25,-d,s*(.9+r()*.35),r()*6.28,.92+r()*.22,.82+r()*.34,1);if(Math.abs(u)<75)c.arbres.push({x,d,r:.34*s,h:8*s,y});};
-  const NB=MOBILE?100:LEGER?130:165;for(let i=0;i<NB;i++){const s=r()<.5?-1:1,u=s*(PISTE-4+Math.pow(r(),1.5)*165),d=D+r()*L;if(fbm(u*.03+k,d*.02,2)<.36)continue;planter(u,d,.75+r()*1.05);if(i%20===19)yield;}
+  const NB=NIV<1?100:LEGER?130:165;for(let i=0;i<NB;i++){const s=r()<.5?-1:1,u=s*(PISTE-4+Math.pow(r(),1.5)*165),d=D+r()*L;if(fbm(u*.03+k,d*.02,2)<.36)continue;planter(u,d,.75+r()*1.05);if(i%20===19)yield;}
   if(k>0)for(let i=0;i<(p.type==='slalom'?24:4);i++){const lim=p.type==='slalom'?27:32,u=(r()*2-1)*lim;if(p.type!=='slalom'&&Math.abs(u)<20)continue;planter(u,D+10+r()*(L-20),.55+r()*.7);}
   for(let i=0;i<9;i++){const s=r()<.5?-1:1,u=s*(PISTE-12+r()*70),d=D+r()*L,x=axe(d)+u,y=hauteur(x,d),t=.5+r()*r()*2.4;if(k<1||!libre(x,d,3+t))continue;c.roches.push(new THREE.Matrix4().compose(V(x,y+t*.05,-d),q.setFromEuler(e.set(r()*.5,r()*6,r()*.5)).clone(),V(t*1.2,t,t)));if(Math.abs(u)<75)c.arbres.push({x,d,r:t*.75,h:t*.8,y,roc:true});}
   c.sapins=new Float32Array(lis);yield;
@@ -148,7 +148,7 @@ function* creer(k){const D=k*L,c={k,D,yr:hauteur(axe(D),D),objets:[],rails:[],ar
   c.boite.min.set(x0,mi-2,-D-L);c.boite.max.set(x1,ma+18,-D);c.gT=mo.terrain(new Uint8Array(bT,0,(NR+1)*nc*24),indT[NR]);troncons.set(k,c);nbT++;return c;}
 function retirer(c){mo.oter(c.gT);mo.oter(c.gD);troncons.delete(c.k);}
 
-export const NAV=MOBILE?6:7;let chantier=null;
+export const NAV=NIV<1?6:7;let chantier=null;
 export function nouvelleMontagne(g){graine=g;plans=[];T.n=T.ni=0;chantier=null;const r=alea(g);ph=[r()*6.28,r()*6.28,r()*6.28,r()*6.28];for(const c of[...troncons.values()])retirer(c);nbT++;}
 export function majMonde(d,tout){const k=Math.floor(d/L);for(const c of[...troncons.values()])if(c.k<k-2||c.k>k+NAV+1)retirer(c);
   const t0=performance.now();for(;;){if(!chantier){let i=k-2;while(i<=k+NAV&&troncons.has(i))i++;if(i>k+NAV)break;chantier=creer(i);chantier.k=i;}

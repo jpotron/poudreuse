@@ -2,7 +2,7 @@
 for(let i=0;!window.__jeu;i++){if(i>150)throw Error('jeu pas chargé : '+document.getElementById('go').textContent);await new Promise(r=>setTimeout(r,100));}
 await import('./essai.js');const j=window.__jeu;for(const e of ['menu','hud','pause','fin'])document.getElementById(e).style.transition='none';
 export function aller(s,o={},stop){if(j.etat()!=='jeu')j.lancer();window.__essai=true;const r=window.__t.avancer(s,o,stop);j.dessiner();return r;}
-export function temps(k){j.reg.temps=k;j.ciel.choisir(k,true);j.mo.fixeP.x=1e9;j.dessiner();}
+export function temps(k){j.reg.temps=k;j.ciel.choisir(k,true);j.mo.refait=j.mo.saut=true;j.dessiner();}
 // caméra libre autour du rider : angle, hauteur, distance, champ
 export function tour(a,h=1.4,r=3.4,fov=40,y=.85){const J=j.J,c=j.cam;c.position.set(J.x+Math.sin(a)*r,J.y+h,-J.d+Math.cos(a)*r);c.up.set(0,1,0);c.lookAt(J.x,J.y+y,-J.d);c.fov=fov;c.updateProjectionMatrix();j.dessiner();}
 // caméra devant l'élément le plus proche : sapin, chalet, rocher, barre

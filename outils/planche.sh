@@ -1,0 +1,4 @@
+# sh outils/planche.sh <page> <qualité> <nom> [temps] [vues] [LxH du jeu]   ->  captures/<nom>.jpg
+# REG="S.ton=[1,2,1.3,.5]" devant la commande : essayer des réglages sans toucher aux fichiers (S soleil, C couchant, N nuit, T tempête)
+cd "$(dirname "$0")/.."; P=${1:-index.html}; Q=${2:-ultra}; N=${3:-planche}; T=${4:-soleil,couchant,nuit,tempete}; V=${5:-descente,rider,chalet,sapin}; D=${6:-1280x592}
+MAX=${MAX:-85} node outils/banc.mjs "http://localhost:8780/$P?qualite=$Q&${PLUSURL}" $D "const A=(await import('/js/ciel.js')).AMBIANCES,S=A.soleil.rendu,C=A.couchant.rendu,N=A.nuit.rendu,T=A.tempete.rendu;${REG};const p=await import('/outils/planche.js');return p.planche({temps:'$T'.split(','),vues:'$V'.split(','),cote:${COTE:-4}})" attendre:300 photo:captures/$N.jpg 2>&1 | grep -v "favicon\|vibrate"

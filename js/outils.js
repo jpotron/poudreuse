@@ -1,5 +1,6 @@
 // Petites fonctions partagées : maths, bruit, textures dessinées
 import * as THREE from 'three';
+import {niveau,puceDe} from '../moteur/puce.js';
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const lerp=(a,b,t)=>a+(b-a)*t;
 export const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -12,10 +13,13 @@ export function fbm(x,z,n=4){let s=0,a=1,t=0;for(let i=0;i<n;i++){s+=a*bruit(x,z
 export function alea(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
 export const MOBILE=/[?&]mobile=1/.test(location.search)||(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches);
 
-// Qualité d'image : « rapide » pour les petites puces graphiques, « belle » pour les autres (réglable dans le menu)
-export const PUCE=(()=>{try{const g=document.createElement('canvas').getContext('webgl'),e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'';}catch(e){return '';}})();
-export const QUALITE=(()=>{let q=new URLSearchParams(location.search).get('qualite');try{q=q||JSON.parse(localStorage.getItem('poudreuse_qualite'));}catch(e){}return q||(MOBILE||/Intel.*(HD|UHD|Iris)|SwiftShader|Basic Render|Mali|Adreno|PowerVR|GeForce (GT|[2-7]\d\d)[ M]/i.test(PUCE)?'rapide':'belle');})();
-export const LEGER=QUALITE==='rapide';
+// Niveau d'image : celui du menu, sinon d'après la puce graphique, sans dépasser celui où cet appareil a déjà peiné (plafond)
+export const NIVEAUX=['leger','moyen','beau','ultra'];
+const lu=k=>{try{return JSON.parse(localStorage.getItem('poudreuse_'+k));}catch(e){return null;}};
+export const PUCE=(()=>{try{return puceDe();}catch(e){return '';}})();
+export const CHOIX=(()=>{let q=new URLSearchParams(location.search).get('qualite')||lu('qualite');if(q==='belle')q='beau';return NIVEAUX.includes(q)?q:'auto';})();
+export const NIV=CHOIX==='auto'?Math.min(niveau(PUCE),lu('plafond')??3):NIVEAUX.indexOf(CHOIX);
+export const QUALITE=NIVEAUX[NIV],LEGER=NIV<2;
 // texture de bruit répétable (4 canaux), bien moins chère que le calcul en direct
 export function texBruit(){const n=256,S=new Float32Array(n*n),d=new Uint8Array(n*n*4);for(let c=0;c<4;c++){S.fill(0);let a=.5,f=8<<(c&1);
     for(let o=0;o<4;o++){const G=new Float32Array(f*f);for(let j=0;j<f;j++)for(let i=0;i<f;i++)G[j*f+i]=hash(i+c*999,j+o*77);const I=new Int32Array(n),K=new Float32Array(n);for(let x=0;x<n;x++){const u=x/n*f,p=u-Math.floor(u);I[x]=Math.floor(u);K[x]=p*p*(3-2*p);}

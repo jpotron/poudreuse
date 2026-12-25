@@ -1,7 +1,8 @@
 // Poudreuse : la partie — glisse, sauts, figures, barres, avalanche, loup, caméra, affichage
 import * as THREE from 'three';
-import {clamp,lerp,smooth,amorti,V,MOBILE,LEGER,QUALITE} from './outils.js';
+import {clamp,lerp,smooth,amorti,V,MOBILE,LEGER,QUALITE,CHOIX,NIV} from './outils.js';
 import {Moteur} from './moteur.js';
+import {Cadence} from '../moteur/cadence.js';
 import {creerCiel,AMBIANCES,ORDRE} from './ciel.js';
 import * as W from './monde.js';
 import {creerRider,creerLoup,TENUES,GRABS} from './corps.js';
@@ -10,7 +11,7 @@ import {sons} from './sons.js';
 const $=i=>document.getElementById(i),PI=Math.PI,TAU=PI*2;if(MOBILE)document.body.classList.add('mobile');
 // ---------- rendu ----------
 const toile=document.createElement('canvas');document.body.prepend(toile);
-const mo=new Moteur(toile,MOBILE?(LEGER?'mobile':'rapide'):LEGER?'rapide':'belle'),cam=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.22,1500),camR=new THREE.PerspectiveCamera(52,2.6,.5,1500);
+const mo=new Moteur(toile,QUALITE),cam=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.22,1500),camR=new THREE.PerspectiveCamera(52,2.6,.5,1500);
 function taille(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();mo.taille(innerWidth,innerHeight);
   const w=Math.min(330,innerWidth*.36)|0,h=(w/2.6)|0;Object.assign($('retro').style,{width:w+6+'px',height:h+6+'px',marginLeft:-(w/2+3)+'px'});}
 addEventListener('resize',taille);
@@ -20,7 +21,7 @@ toile.addEventListener('webglcontextlost',e=>{e.preventDefault();try{pause(true)
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem('poudreuse_'+k))??d;}catch(e){return d;}},ecrire=(k,v)=>{try{localStorage.setItem('poudreuse_'+k,JSON.stringify(v));}catch(e){}};
 const reg={mode:'avalanche',temps:'variable',tenue:0,...lire('reglages',{})};
 let pret=false;groupe('oMode',[['avalanche','Fuir l\u2019avalanche'],['libre','Balade libre']],'mode');groupe('oTemps',[['variable','Changeant'],['soleil','Soleil'],['couchant','Couchant'],['nuit','Nuit polaire'],['tempete','Tempête']],'temps');groupe('oTenue',TENUES.map((t,i)=>[i,t.nom,'#'+t.veste.toString(16).padStart(6,'0')]),'tenue',true);
-reg.image=QUALITE;$('oImage').replaceChildren(...[['rapide','Rapide'],['belle','Belle (PC puissant)']].map(([v,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.setAttribute('aria-pressed',v===QUALITE);b.onclick=()=>{if(v===QUALITE)return;ecrire('qualite',v);location.reload();};return b;}));
+$('oImage').replaceChildren(...[['auto','Auto'],['leger','Légère'],['moyen','Moyenne'],['beau','Belle'],['ultra','Ultra']].map(([v,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.setAttribute('aria-pressed',v===CHOIX);if(v===QUALITE&&CHOIX==='auto')b.title='Choisi automatiquement';b.onclick=()=>{if(v===CHOIX)return;ecrire('qualite',v);ecrire('plafond',null);location.reload();};return b;}));
 try{await mo.charger(p=>{$('go').textContent=`La neige tombe… ${Math.round(p*100)} %`;},reg.temps==='variable'?ORDRE[0]:reg.temps);}catch(e){$('go').textContent='Chargement impossible';throw e;}
 W.preparer(mo);const ciel=creerCiel(mo);
 pret=true;ciel.choisir(reg.temps==='variable'?ORDRE[0]:reg.temps);
@@ -91,12 +92,12 @@ function finAir(){const{t,p}=nomAir();if(t.length)J.chaine.push({n:t.join(' '),p
 function decoller(vy,saute){J.mode='air';J.vy=vy;J.air=0;J.tour=0;J.salto=0;J.vs=0;J.vf=0;J.grabs={};J.yB=!saute&&Math.abs(C.y)>.3;J.hMax=J.y;J.tl=tempsVol();J.tl0=J.tl;}
 function tempsVol(){let x=J.x,d=J.d,y=J.y,vy=J.vy,t=0;const dt=.07;while(t<5){vy-=GA*dt;x+=J.vx*dt;d+=J.vd*dt;y+=vy*dt;t+=dt;if(vy<6&&W.sol(x,d,y+1).y>=y)return t;}return t;}
 function vitesses(g){const c=1/Math.sqrt(1+g*g);J.vx=Math.sin(J.th)*J.v*c;J.vd=Math.cos(J.th)*J.v*c;J.vy=J.v*c*g;}
-function chuter(raison){if(J.inv>0||J.mode==='chute')return;J.mode='chute';J.tChute=1.5;J.chaine=[];J.mult=1;J.tMult=0;J.tour=J.salto=0;J.grab=null;J.v=Math.min(J.v,16)*.75;J.vx=Math.sin(J.th)*J.v;J.vd=Math.cos(J.th)*J.v;J.vf=-7-Math.random()*4;J.vs=(Math.random()-.5)*9;sons.chute();secousse=1;gerbe(MOBILE?40:130,J.x,J.y,-J.d,7,J.vx*.5,-J.vd*.5);figure(raison,'',true);J.stats.chutes++;$('fPts').classList.remove('on');}
+function chuter(raison){if(J.inv>0||J.mode==='chute')return;J.mode='chute';J.tChute=1.5;J.chaine=[];J.mult=1;J.tMult=0;J.tour=J.salto=0;J.grab=null;J.v=Math.min(J.v,16)*.75;J.vx=Math.sin(J.th)*J.v;J.vd=Math.cos(J.th)*J.v;J.vf=-7-Math.random()*4;J.vs=(Math.random()-.5)*9;sons.chute();secousse=1;gerbe(NIV<1?40:130,J.x,J.y,-J.d,7,J.vx*.5,-J.vd*.5);figure(raison,'',true);J.stats.chutes++;$('fPts').classList.remove('on');}
 function atterrir(S){const g=W.pente(S.o,J.x,J.d,Math.sin(J.th),Math.cos(J.th)),vg=J.v;const hv=Math.hypot(J.vx,J.vd),choc=clamp((hv*g-J.vy)/16,0,1.6);
   const eS=J.spin-Math.round(J.spin/PI)*PI,eF=J.flip-Math.round(J.flip/TAU)*TAU;J.y=S.y;J.o=S.o;
   if(Math.abs(eF)>1.2||Math.abs(eS)>1.18){chuter(Math.abs(eF)>1.2?'Réception sur la tête':'Réception de travers');return;}
   const c=1/Math.sqrt(1+g*g);J.v=Math.max(4,(hv+J.vy*g)*c);J.mode='sol';J.base=Math.round(J.spin/PI)*PI;J.flip=0;J.compress=Math.min(1,.35+choc*.6);
-  if(J.air>.3){sons.reception(Math.min(1,choc));gerbe((MOBILE?12:34)*(.4+choc)|0,J.x,J.y,-J.d,2+choc*4,J.vx*.45,-J.vd*.45);secousse=Math.max(secousse,choc*.45);}
+  if(J.air>.3){sons.reception(Math.min(1,choc));gerbe((NIV<1?12:34)*(.4+choc)|0,J.x,J.y,-J.d,2+choc*4,J.vx*.45,-J.vd*.45);secousse=Math.max(secousse,choc*.45);}
   if(Math.abs(eS)>.75){J.v*=.85;petit('Limite !');}
   if(S.o?.type==='chalet'&&!S.o.pose&&S.o.s>0){S.o.pose=true;bonus('Sur le toit !',300,'toits');}
   if(J.air>.35)finAir();valider();}
@@ -206,7 +207,7 @@ function camera(dt){const cible=J.mode==='rail'?J.rail.al:J.th;K.th+=(cible-K.th
 function cameraMenu(dt){const t=temps*.07;K.init=K.lInit=false;const a=-.95+Math.sin(t)*.3,r=innerWidth<700?5.6:4.3;const x=J.x+Math.sin(a)*r,d=J.d-Math.cos(a)*r;cam.position.set(x,Math.max(J.y+.95,W.hauteur(x,d)+.55),-d);const dr=V().set(J.x,J.y+.95,-J.d).sub(cam.position).normalize(),cote=dr.clone().cross(AY).normalize();cam.up.set(0,1,0);cam.lookAt(V(J.x,J.y+.95,-J.d).addScaledVector(cote,innerWidth<700?0:-1.25));cam.fov=44;cam.updateProjectionMatrix();}
 
 // ---------- partie ----------
-function depart(){J.stats={chutes:0,toits:0,loups:0,rails:0,vus:0};Object.assign(J,{mode:'sol',d:6,v:0,vy:0,vx:0,vd:0,virage:0,spin:0,base:0,flip:0,vs:0,vf:0,tour:0,salto:0,charge:0,o:null,grab:null,grabs:{},adr:.35,score:0,mult:1,tMult:0,chaine:[],meilleure:0,meilleureN:'',nFig:0,compress:0,vmax:0,inv:0,fini:false,railT:0,turbo:false,air:0});J.x=W.axe(6);J.th=W.capAxe(6);K.th=J.th;J.y=W.hauteur(J.x,J.d);tr.length=0;for(const p of part)p.v=0;L.on=false;loup.g.visible=false;prochLoup=420+Math.random()*250;prochTemps=1400;marque=1000;Object.assign(av,{on:false,d:-60,v:0});ralenti=1;secousse=0;hS=0;}
+function depart(){J.stats={chutes:0,toits:0,loups:0,rails:0,vus:0};Object.assign(J,{mode:'sol',d:6,v:0,vy:0,vx:0,vd:0,virage:0,spin:0,base:0,flip:0,vs:0,vf:0,tour:0,salto:0,charge:0,o:null,grab:null,grabs:{},adr:.35,score:0,mult:1,tMult:0,chaine:[],meilleure:0,meilleureN:'',nFig:0,compress:0,vmax:0,inv:0,fini:false,railT:0,turbo:false,air:0});J.x=W.axe(6);J.th=W.capAxe(6);K.th=J.th;J.y=W.hauteur(J.x,J.d);tr.length=0;for(const p of part)p.v=0;L.on=false;loup.g.visible=false;prochLoup=420+Math.random()*250;prochTemps=1400;marque=1000;Object.assign(av,{on:false,d:-60,v:0});ralenti=1;mo.saut=true;secousse=0;hS=0;}
 function montagne(){W.nouvelleMontagne((Math.random()*1e6)|0);depart();W.majMonde(J.d,true);if(reg.temps==='variable')iTemps=0;ciel.choisir(reg.temps==='variable'?ORDRE[0]:reg.temps,true);}
 const ecran=(...n)=>{for(const e of['menu','hud','pause','fin','tactile']){$(e).classList.toggle('on',n.includes(e));$(e).classList.toggle('actif',n.includes(e)&&e!=='hud');}};
 function lancer(){sons.init();document.activeElement?.blur();if(etat==='fin'||etat==='pause')montagne();etat='jeu';J.v=6;K.init=K.lInit=false;ecran('hud','tactile');sons.pause(false);info(MOBILE?'Maintiens « Saut », puis relâche au bord du tremplin':'Maintiens Espace, puis relâche au bord du tremplin',4);
@@ -223,7 +224,7 @@ function afficherRecord(){const r=lire('rec_'+reg.mode,null);$('record').textCon
 $('go').onclick=lancer;$('reprendre').onclick=()=>pause(false);$('recommencer').onclick=$('rejouer').onclick=lancer;$('versMenu').onclick=()=>terminer('Belle descente',J.meilleureN?`Ta plus belle figure : ${J.meilleureN}`:'À la prochaine !');$('finMenu').onclick=menu;
 
 // ---------- boucle ----------
-let acc=0,dernier=performance.now(),lent=0,nIm=0,tFumee=0;
+let acc=0,tFumee=0;
 function simuler(dt){temps+=dt;commandes();
   if(etat!=='pause')mo.nPart=0;if(etat==='jeu'){
     let cible=1;if(J.mode==='air'&&!MOBILE){const c=W.troncons.get(Math.floor(J.d/W.L));if(c)for(const o of c.objets)if(o.type==='chalet'){W.locale(o,J.x,J.d);if(o.s>-5&&o.s<o.Lr+2&&Math.abs(o.w)<8)cible=.5;}if(J.tl0>2.3&&Math.abs(J.vy)<2.6)cible=Math.min(cible,.62);}ralenti=amorti(ralenti,cible,7,dt);
@@ -247,10 +248,10 @@ function dessiner(){const retro=etat==='jeu'?affichage():chauffe;const z=mo.orig
 let nRetro=0,chauffe=false;
 // passage caché avant le départ : chaque sorte d'objet est dessinée une fois, pour que la carte graphique soit prête
 function prechauffer(){simuler(1/60);const l=mo.lum,{neige,nuit}=l,p=loup.g.position.clone();loup.g.visible=chauffe=true;loup.g.position.set(J.x+2,J.y,-J.d-3);loup.galoper(.1,8);l.neige=l.nuit=.5;for(let i=0;i<4;i++)mo.bouffee(i,1,-3,.5,0,i,.5,0);dessiner();mo.gl.getError();l.neige=neige;l.nuit=nuit;loup.g.visible=chauffe=false;loup.g.position.copy(p);nRetro=0;dessiner();mo.gl.getError();}
-function boucle(t){requestAnimationFrame(boucle);const brut=(t-dernier)/1000;dernier=t;if(window.__essai)return;const dt=clamp(brut,.001,.05);simuler(dt);dessiner();
-  // résolution adaptative : on vise une image toutes les 16 ms, en gardant la plus belle image possible
-  if(etat==='jeu'&&brut<.3&&!document.hidden){lent+=brut;if(++nIm>=45){const m=lent/nIm*1000,g=mo.gpu;lent=nIm=0;let k=mo.ech;if(g?g>14.2:m>21)k*=.90;else if(g?g<10&&m<19:m<17.2&&stable++>12){k*=1.06;stable=0;}k=clamp(k,.55,1);if(Math.abs(k-mo.ech)>.02){mo.ech=k;mo.cadre();}}}}
-let stable=0;
+// finesse réglée toute seule pour rester fluide ; si même la plus basse peine, le niveau du dessous sera pris au prochain lancement
+const cad=new Cadence({min:.55,trop:()=>{if(CHOIX==='auto'&&NIV>0)ecrire('plafond',NIV-1);}});
+function boucle(t){requestAnimationFrame(boucle);const brut=cad.tic(t);if(!brut||window.__essai)return;const dt=clamp(brut,.001,.05);simuler(dt);dessiner();
+  if(etat==='jeu'&&!document.hidden){const e=cad.image(brut*1000,mo.ech);if(e){mo.ech=e;mo.cadre();}}}
 montagne();
-taille();placer(.5);sons.init();prechauffer();await mo.pret();dernier=performance.now();$('go').disabled=false;$('go').textContent='S\u2019élancer';afficherRecord();requestAnimationFrame(boucle);
+taille();placer(.5);sons.init();prechauffer();await mo.pret();$('go').disabled=false;$('go').textContent='S\u2019élancer';afficherRecord();requestAnimationFrame(boucle);
 window.__jeu={J,L,av,C,W,cam,K,ciel,mo,rider,loup,reg,lancer,montagne,apparaitre,simuler,dessiner,terminer,placer,etat:()=>etat};

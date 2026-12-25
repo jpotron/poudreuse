@@ -1,0 +1,2 @@
+# sh outils/vitesse.sh <page> <qualité> [LxH] : temps de la puce graphique (ms), en entier puis sans chaque partie. R=rayons:0 devant : essayer un réglage
+cd "$(dirname "$0")/.."; MAX=70 node outils/banc.mjs "http://localhost:8780/$1?qualite=$2&regl=$R" ${3:-1280x592} "Math.random=(()=>{let a=5;return()=>(a=(a*16807)%2147483647)/2147483647;})();const r=(await import('/outils/mesure.js')).default(${N:-6});const g=window.__jeu.mo.gl;return ['$1 $2 $R',JSON.stringify(r),g.getError()].join(' ')" 2>&1 | grep -v "favicon\|vibrate" | tr -d '\\'
