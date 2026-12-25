@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {clamp,lerp,smooth,amorti,V,MOBILE,LEGER,QUALITE,CHOIX,NIV} from './outils.js';
 import {Moteur} from './moteur.js';
 import {Cadence} from '../moteur/cadence.js';
+import {majour} from '../moteur/majour.js';
 import {creerCiel,AMBIANCES,ORDRE} from './ciel.js';
 import * as W from './monde.js';
 import {creerRider,creerLoup,TENUES,GRABS} from './corps.js';
@@ -254,4 +255,5 @@ function boucle(t){requestAnimationFrame(boucle);const brut=cad.tic(t);if(!brut|
   if(etat==='jeu'&&!document.hidden){const e=cad.image(brut*1000,mo.ech);if(e){mo.ech=e;mo.cadre();}}}
 montagne();
 taille();placer(.5);sons.init();prechauffer();await mo.pret();$('go').disabled=false;$('go').textContent='S\u2019élancer';afficherRecord();requestAnimationFrame(boucle);
+majour({ou:document.querySelector('#menu .col'),libre:()=>etat==='menu'});
 window.__jeu={J,L,av,C,W,cam,K,ciel,mo,rider,loup,reg,lancer,montagne,apparaitre,simuler,dessiner,terminer,placer,etat:()=>etat};
