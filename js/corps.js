@@ -1,6 +1,6 @@
 // Personnages : le snowboardeur (corps, vêtements et plis fabriqués dans Blender, voir outils/atelier) et le loup (fabriqué par le calcul).
 import * as THREE from 'three';
-import {clamp,lerp,V,amorti} from './outils.js';
+import {clamp,lerp,V,amorti,fbm,bruit,hash} from './outils.js';
 import {fondre,versModele} from './monde.js';
 
 // ---------- fabrique ----------
@@ -18,12 +18,16 @@ function genou(a,c,l1,l2,pole,out){const d=V().subVectors(c,a),L=clamp(d.length(
   out.copy(a).addScaledVector(d,x).addScaledVector(p,h);c.copy(a).addScaledVector(d,L);return out;}
 
 // ================== SNOWBOARDEUR ==================
-export const TENUES=[{nom:'Feu',veste:0xc42a12,bande:0xe0911a,pant:0x1d232d,casque:0xe9e9e4,botte:0x2a2c31,verre:0xff7a22,planche:['#101722','#ff5a1f','#ffd23c']},{nom:'Glacier',veste:0x1277b8,bande:0xdfeaf2,pant:0x171e29,casque:0x12161c,botte:0x3a3f48,verre:0x3aa8ff,planche:['#f3f7fb','#1b8fd1','#0d2b45']},{nom:'Citron',veste:0xb4c614,bande:0x20252c,pant:0x4d545e,casque:0x1b1f26,botte:0x22252a,verre:0x5fe08a,planche:['#1b1f26','#c9dc1e','#ffffff']},{nom:'Prune',veste:0x662379,bande:0xf07fa6,pant:0xb9b1a2,casque:0xf07fa6,botte:0x352b38,verre:0xd86bff,planche:['#3a1450','#ff8fb5','#ffe3c2']}];
+export const TENUES=[{nom:'Freeride',puce:0xa92a1e,veste:0x6b1512,bande:0x57110e,pant:0x17191c,casque:0x14161a,botte:0x181a1d,verre:0xc4d2e0,sac:0x121416,mat:1,camo:1,planche:['#0e1013','#7d1a10','#b32a18']},{nom:'Feu',veste:0xc42a12,bande:0xe0911a,pant:0x1d232d,casque:0xe9e9e4,botte:0x2a2c31,verre:0xff7a22,planche:['#101722','#ff5a1f','#ffd23c']},{nom:'Glacier',veste:0x1277b8,bande:0xdfeaf2,pant:0x171e29,casque:0x12161c,botte:0x3a3f48,verre:0x3aa8ff,planche:['#f3f7fb','#1b8fd1','#0d2b45']},{nom:'Citron',veste:0xb4c614,bande:0x20252c,pant:0x4d545e,casque:0x1b1f26,botte:0x22252a,verre:0x5fe08a,planche:['#1b1f26','#c9dc1e','#ffffff']},{nom:'Prune',veste:0x662379,bande:0xf07fa6,pant:0xb9b1a2,casque:0xf07fa6,botte:0x352b38,verre:0xd86bff,planche:['#3a1450','#ff8fb5','#ffe3c2']}];
 export const LONG=1.6;
+// planche noire, taches rouges qui se perdent vers le talon (la spatule est en bas de l'image pour le dessus, en haut pour la semelle)
+function camouflage(g,des){const im=g.getImageData(des*256,0,256,1024),d=im.data;for(let y=0;y<1024;y++)for(let x=0;x<256;x++){const av=des?1-y/1024:y/1024,u=x/256*2.1,v=y/256*2.1,w=fbm(u*1.5+9,v*1.5+des*40,3),n=fbm(u*1.9+w*2.2,v*1.15+des*7,4),m=fbm(u*2.6-w*1.4+30,v*1.7+des*17,4),k=clamp((av-.42+(n-.5)*1.1)*3.2,0,1),gr=(hash(x,y)-.5)*5;
+    let c=[17,19,22];if(m>.56)c=[25,27,31];if(k>.5){c=n>.53?[176,44,26]:[124,27,17];if(m>.57)c=[34,14,13];else if(m<.40)c=[196,62,40];}const o=(y*256+x)*4;for(let i=0;i<3;i++)d[o+i]=c[i]+gr;}g.putImageData(im,des*256,0);
+  g.save();g.translate(128,des?700:330);g.rotate(des?-Math.PI/2:Math.PI/2);g.font='italic 700 '+(des?86:40)+'px "Arial Narrow",Arial';g.textAlign='center';g.fillStyle='#c9ced6';g.globalAlpha=des?.92:.75;g.fillText('POUDREUSE',0,des?30:14);g.restore();}
 // dessus et semelle de la planche, côte à côte dans une seule image
 function dessinPlanche(t){const c=document.createElement('canvas');c.width=512;c.height=1024;const g=c.getContext('2d');for(const des of[0,1]){g.save();g.beginPath();g.rect(des*256,0,256,1024);g.clip();g.translate(des*256,0);g.fillStyle=t.planche[des?1:0];g.fillRect(0,0,256,1024);
-    g.save();g.translate(128,512);g.rotate(-.5);for(let i=-9;i<10;i++){g.fillStyle=t.planche[i&1?1:2];g.globalAlpha=des?.9:1;if(Math.abs(i)>2||des)g.fillRect(-400,i*74+(i>0?20:-20),800,i%3?22:46);}g.restore();
-    g.fillStyle=t.planche[2];g.font='italic 900 96px "Arial Narrow",Arial';g.textAlign='center';g.save();g.translate(128,512);g.rotate(Math.PI/2);g.fillText('POUDREUSE',0,34);g.restore();
+    if(t.camo){camouflage(g,des);}else{g.save();g.translate(128,512);g.rotate(-.5);for(let i=-9;i<10;i++){g.fillStyle=t.planche[i&1?1:2];g.globalAlpha=des?.9:1;if(Math.abs(i)>2||des)g.fillRect(-400,i*74+(i>0?20:-20),800,i%3?22:46);}g.restore();
+    g.fillStyle=t.planche[2];g.font='italic 900 96px "Arial Narrow",Arial';g.textAlign='center';g.save();g.translate(128,512);g.rotate(Math.PI/2);g.fillText('POUDREUSE',0,34);g.restore();}
     // rayures et usure
     for(let i=0;i<70;i++){g.globalAlpha=.05+Math.random()*.10;g.strokeStyle=Math.random()<.6?'#fff':'#000';g.lineWidth=.5+Math.random();g.beginPath();const x=Math.random()*256,y=Math.random()*1024;g.moveTo(x,y);g.lineTo(x+(Math.random()-.5)*30,y+(Math.random()-.5)*160);g.stroke();}g.restore();}return c;}
 function geoPlanche(mo){const I=new THREE.Matrix4(),g=new THREE.BoxGeometry(1,.022,LONG,10,1,56),p=g.attributes.position,l=LONG/2,m=(c,t,r)=>({c,t,r,n:0,e:0});
@@ -39,13 +43,22 @@ function geoPlanche(mo){const I=new THREE.Matrix4(),g=new THREE.BoxGeometry(1,.0
 export function creerRider(tenue,mo){const j=mo.rider.j,q=n=>j.os[n],D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),EX=q('upperarm_l')[0],HX=q('thigh_l')[0],hz=q('thigh_l')[1],EY=q('upperarm_l')[1]-hz-.17,B1=D(q('upperarm_l'),q('lowerarm_l')),B2=D(q('lowerarm_l'),q('hand_l'))+.075,C1=D(q('thigh_l'),q('calf_l')),C2=D(q('calf_l'),q('foot_l')),yC=.034+j.cheville,PO=(B1+B2)*.955;
   const Zp=[0,0,1],B=[[[0,hz,0],[0,hz+.17,0],Zp],[[0,hz+.17,0],[0,hz+.51,0],Zp],[[0,hz+.555,0],[0,hz+.80,0],Zp]],bras=[],av=[],cu=[],ti=[],pi=[];
   for(const c of['l','r']){const e=q('upperarm_'+c),o=q('lowerarm_'+c),m=q('hand_'+c),l=D(o,m),k=(l+.075)/l,ge=q('calf_'+c),an=q('foot_'+c),ba=q('ball_'+c),dx=ba[0]-an[0],dz=ba[2]-an[2],n=Math.hypot(dx,dz),t=[dx/n,dz/n];bras.push([e,o,Zp]);av.push([o,[0,1,2].map(i=>o[i]+(m[i]-o[i])*k),Zp]);cu.push([q('thigh_'+c),ge,Zp]);ti.push([ge,an,Zp]);pi.push([[an[0]-t[0]*.02,an[1],an[2]-t[1]*.02],[an[0]+t[0]*.15,an[1]-.06,an[2]+t[1]*.15],[0,1,0]]);}
-  const sq=new Os([...B,...bras,...av,...cu,...ti,...pi]),g=new THREE.Object3D(),planche=geoPlanche(mo),mP=new THREE.Matrix4(),col=new Float32Array(30),C=new THREE.Color();let tex=null;
-  const api={g,habiller(t){const f=(i,h,k=1)=>{C.setHex(h);col.set([C.r*k,C.g*k,C.b*k],i*3);};f(0,t.veste);f(1,t.bande);f(2,t.pant);f(3,0x14161a);f(4,t.casque);f(5,0x1d2026);f(6,t.botte);f(7,0x0a0a0c);f(8,t.verre);f(9,0xc58a68);if(tex)mo.gl.deleteTexture(tex);tex=mo.tex(dessinPlanche(t),{aniso:1});},
+  const SG=j.segment,liens=j.ancres.map(a=>({a:v3(a),p:[0,1,2,3].map(i=>V(a[0],a[1]-SG*i,a[2])),q:[0,1,2,3].map(()=>V()),neuf:true}));
+  const sq=new Os([...B,...bras,...av,...cu,...ti,...pi,...j.ancres.flatMap(a=>[0,1,2].map(i=>[[a[0],a[1]-SG*i,a[2]],[a[0],a[1]-SG*(i+1),a[2]],Zp]))]),g=new THREE.Object3D(),planche=geoPlanche(mo),mP=new THREE.Matrix4(),col=new Float32Array(33),C=new THREE.Color();let tex=null;
+  const mA=new THREE.Matrix4(),d3=V(),e3=V();const api={g,givre:.2,mat:0,habiller(t){const f=(i,h,k=1)=>{C.setHex(h);col.set([C.r*k,C.g*k,C.b*k],i*3);};f(0,t.veste);f(1,t.bande);f(2,t.pant);f(3,0x14161a);f(4,t.casque);f(5,0x1d2026);f(6,t.botte);f(7,0x0a0a0c);f(8,t.verre);f(9,0xc58a68);f(10,t.sac??0x191c21);api.mat=t.mat||0;if(tex)mo.gl.deleteTexture(tex);tex=mo.tex(dessinPlanche(t),{aniso:1});},
     // ce que le moteur doit dessiner
-    rendu(){mP.copy(sq.monde(g,mo.O));return{os:sq.ecrire(g,mo.O),col,objets:[[planche,mP]],tex,centre:V(0,.72,0).applyQuaternion(g.quaternion).add(g.position)};},
+    rendu(){mP.copy(sq.monde(g,mo.O));return{os:sq.ecrire(g,mo.O),col,objets:[[planche,mP]],tex,givre:api.givre,mat:api.mat,centre:V(0,.72,0).applyQuaternion(g.quaternion).add(g.position)};},
     // état de pose (tout est amorti dans le temps). rx, ry, rz : la planche pivote sous le corps ; p0, p1 : la main tient la planche
     p:{acc:.35,tw:.35,pen:0,av:0,regard:1,m0:V(.28,.98,-.62),m1:V(.1,1.0,.62),cambre:0,rx:0,ry:0,rz:0,p0:0,p1:0,tete:0,bas:0},qT:new THREE.Quaternion(),
     viser(c,k,dt){const p=api.p;for(const n of['acc','tw','pen','av','regard','cambre','rx','ry','rz','p0','p1','tete','bas'])p[n]=amorti(p[n],c[n]??0,k,dt);p.m0.lerp(c.m0,1-Math.exp(-k*dt));p.m1.lerp(c.m1,1-Math.exp(-k*dt));},
+    // bouts de sangle : de petites chaînes accrochées au buste, que l'air retient quand le rider avance
+    sangles(dt,air=6){sq.monde(g,e3.set(0,0,0));mA.copy(mG).multiply(sq.m[1]).multiply(sq.inv[1]);const n=Math.max(1,Math.ceil(dt*120)),h=dt/n,buste=V().setFromMatrixPosition(mW.multiplyMatrices(mG,sq.m[1])),haut=V(0,.36,0).applyMatrix4(mW);liens.forEach((l,k)=>{const a=d3.copy(l.a).applyMatrix4(mA).clone();if(l.neuf||l.q[0].distanceToSquared(a)>4){for(let i=0;i<4;i++){l.q[i].copy(a);l.q[i].y-=SG*i;l.q[i].v=V();}l.neuf=false;}
+        const a0=l.q[0].clone();for(let s=1;s<=n;s++){l.q[0].lerpVectors(a0,a,s/n);for(let i=1;i<4;i++){const q=l.q[i],v=q.v,t=api.temps*(17+k*4)+i*1.9+k;v.y-=9.8*h;const f=Math.exp(-air*h);v.multiplyScalar(f);const vv=api.vite||0;v.x+=Math.sin(t)*vv*h*3.2;v.y+=Math.cos(t*1.31)*vv*h*3.6;v.z+=Math.sin(t*.83+2)*vv*h*2.6;q.old=q.old||V();q.old.copy(q);q.addScaledVector(v,h);}
+          for(let r=0;r<4;r++)for(let i=1;i<4;i++){const p=l.q[i-1],q=l.q[i];e3.subVectors(q,p);const L=e3.length()||1e-6,c=(L-SG)/L;if(i===1)q.addScaledVector(e3,-c);else{q.addScaledVector(e3,-c*.5);p.addScaledVector(e3,c*.5);}
+            const u=haut.clone().sub(buste),w=q.clone().sub(buste),z=clamp(w.dot(u)/u.lengthSq(),0,1);e3.copy(buste).addScaledVector(u,z);w.copy(q).sub(e3);const D=w.length(),R=.185;if(D<R&&D>1e-5)q.addScaledVector(w,(R-D)/D);}
+          for(let i=1;i<4;i++)l.q[i].v.subVectors(l.q[i],l.q[i].old).divideScalar(h).clampLength(0,40);}
+        mA.copy(mG).invert();for(let i=0;i<4;i++)l.p[i].copy(l.q[i]).applyMatrix4(mA);mA.copy(mG).multiply(sq.m[1]).multiply(sq.inv[1]);const f=e3.set(0,0,1).transformDirection(sq.m[1]).clone();for(let i=0;i<3;i++)sq.poser(13+k*3+i,l.p[i],l.p[i+1],f);});},
+    temps:0,vite:0,
     poser(){const p=api.p;api.qT.setFromEuler(eT.set(p.rx,p.ry,p.rz,'YXZ'));qI.copy(api.qT).invert();qD.identity().slerp(qI,.5);const R=v=>v.applyQuaternion(qI);
       const hh=lerp(.9,.47,p.acc),h0=V(-.05-.13*p.acc+p.pen*.05,hh,p.av*.17),pied=V(0,yC,0),hip=h0.clone().sub(pied).applyQuaternion(qD).add(pied);
       const dir=R(V(.16+.5*p.acc-p.cambre*.7,1,-.1+p.av*.55).normalize()),fa=a=>R(V(Math.cos(a),0,-Math.sin(a))),ax=a=>R(V(-Math.sin(a),0,-Math.cos(a)));

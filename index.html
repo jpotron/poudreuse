@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" data-version="poudreuse-v4" data-date="25 décembre 2026"><head><meta charset="utf-8"><title>Poudreuse</title>
+<html lang="fr" data-version="poudreuse-v5" data-date="26 décembre 2026"><head><meta charset="utf-8"><title>Poudreuse</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c1c30">
 <meta name="description" content="Descente en snowboard sur une montagne sans fin : chalets, barres, figures, loup et avalanche.">
@@ -18,7 +18,7 @@ h1{margin:0;font-weight:700;font-style:italic;font-size:clamp(58px,9.5vw,128px);
 .chapo{margin:0;font-size:21px;line-height:1.25;color:var(--glace);max-width:22em}
 .choix{display:grid;gap:6px}.choix>span{font-size:16px;color:var(--glace)}
 .opts{display:flex;flex-wrap:wrap;gap:6px}.opts button{min-height:42px;padding:6px 14px;background:#ffffff1c;border-radius:4px;transition:background .15s}.opts button:hover{background:#ffffff33}.opts button[aria-pressed=true]{background:#fff;color:var(--encre);font-weight:700}
-.opts .past{width:42px;padding:0;border-radius:50%;border:4px solid #ffffff30}.opts .past[aria-pressed=true]{border-color:#fff}
+.opts .past{width:42px;padding:0;border-radius:50%;border:4px solid #ffffff30;background-origin:border-box!important}.opts .past[aria-pressed=true]{border-color:#fff}
 .go{min-height:66px;background:var(--feu);font-weight:700;font-style:italic;font-size:31px;border-radius:4px;transition:background .15s;width:100%}.go:hover{background:#ff6a42}.go:disabled{background:#64748b;cursor:wait}
 .rec{margin:0;font-size:17px;color:var(--glace);min-height:1.35em}
 details{font-size:16px}summary{cursor:pointer;min-height:32px}
@@ -44,13 +44,15 @@ details{font-size:16px}summary{cursor:pointer;min-height:32px}
 .sec{min-height:48px;background:#ffffff1f;border-radius:4px}.sec:hover{background:#ffffff36}
 /* tactile */
 #tactile{display:none}body.mobile #tactile{display:block}body.mobile #tactile.on{pointer-events:auto}body.mobile #vitesse{bottom:auto;top:84px;font-size:44px}body.mobile #jauges{bottom:auto;top:84px;width:140px}body.mobile .bloc{font-size:30px}body.mobile .clavier{display:none}
-body.mobile #info{bottom:calc(112px + var(--bas))}
+body.mobile #info{bottom:auto;top:62px;left:170px;right:170px;font-size:20px;line-height:1.2}
 #joy{position:absolute;width:116px;height:116px;margin:-58px;border:2px solid #ffffff90;border-radius:50%;display:none}#joy i{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:#ffffffc8}
 .tb{position:absolute;border-radius:50%;background:#0c1c3080;border:2px solid #ffffffb0;font-weight:700;font-size:17px;display:grid;place-items:center}.tb.on{background:#ffffff70}
 #tSaut{right:22px;bottom:calc(22px + var(--bas));width:104px;height:104px;font-size:22px}#tGrab{right:138px;bottom:calc(20px + var(--bas));width:78px;height:78px}#tBoost{right:36px;bottom:calc(140px + var(--bas));width:78px;height:78px}#tPause{right:50%;top:10px;width:46px;height:46px;font-size:15px}
-@media(max-width:560px){body.mobile #info{bottom:calc(240px + var(--bas));font-size:21px}}
+@media(max-width:560px){body.mobile #info{top:150px;left:20px;right:20px}}
 @media(max-height:860px){#menu{padding-top:2.5vh;padding-bottom:2vh}#menu .col{gap:11px}h1{font-size:clamp(50px,7vw,92px)}.chapo{font-size:18px}.go{min-height:58px}}
-@media(max-height:560px){#menu .col{gap:8px;justify-content:flex-start}h1{font-size:48px}.chapo{display:none}#menu .go{min-height:52px;font-size:25px;position:sticky;bottom:0;box-shadow:0 0 0 6px #0c1c30}.opts button{min-height:38px}}
+@media(max-height:560px){#menu .col{gap:6px;justify-content:flex-start}h1{font-size:44px}.chapo{display:none}#menu .go{min-height:50px;font-size:25px;position:sticky;bottom:0;box-shadow:0 0 0 6px #0c1c30}.choix{gap:3px}.choix>span{font-size:14px;line-height:1.2}.opts{gap:5px}.opts button{min-height:36px;padding:3px 9px;font-size:16px}.opts .past{width:36px;padding:0}#record:empty{display:none}}
+@media(max-height:700px){#menu .go{position:sticky;bottom:0;box-shadow:0 0 0 6px #0c1c30}}
+@media(max-height:560px){.feuille{padding:10px 20px}.feuille>div{width:min(660px,100%);display:flex;flex-wrap:wrap;gap:9px 12px}.feuille h2,.feuille p,#bilan{flex:0 0 100%}.feuille h2{font-size:38px}.feuille p{font-size:17px}.feuille button{flex:1 1 28%;min-height:50px;font-size:20px}#bilan{grid-template-columns:repeat(3,1fr);gap:6px 20px;margin:0}#bilan dt{font-size:14px}#bilan dd{font-size:25px}}
 @media(max-width:700px){#menu{background:linear-gradient(#0c1c30b0,#0c1c30e0)}}
 @media(prefers-reduced-motion:reduce){#fNom.pris,#petits div{animation-duration:.01s,1.7s}}
 </style>
@@ -67,7 +69,7 @@ body.mobile #info{bottom:calc(112px + var(--bas))}
 <div id="tactile" class="ecran"><div id="joy"><i></i></div><button class="tb" id="tPause">II</button><button class="tb" id="tBoost">Turbo</button><button class="tb" id="tGrab">Grab</button><button class="tb" id="tSaut">Saut</button></div>
 <main id="menu" class="ecran on actif"><div class="col">
   <h1>Poudreuse</h1>
-  <p class="chapo">Une montagne sans fin. Saute par-dessus les chalets, glisse sur les barres, et ne te retourne pas trop longtemps.</p>
+  <p class="chapo">Une montagne sans fin. Couche-toi dans les virages, saute par-dessus les chalets, et ne te retourne pas trop longtemps.</p>
   <div class="choix"><span>Descente</span><div class="opts" id="oMode"></div></div>
   <div class="choix"><span>Temps</span><div class="opts" id="oTemps"></div></div>
   <div class="choix"><span>Tenue</span><div class="opts" id="oTenue"></div></div>
@@ -75,7 +77,7 @@ body.mobile #info{bottom:calc(112px + var(--bas))}
   <button class="go" id="go" disabled>La neige tombe…</button>
   <p class="rec" id="record"></p>
   <details class="clavier"><summary>Commandes au clavier</summary><dl class="touches">
-    <dt>← →</dt><dd>tourner, et vriller en l'air</dd><dt>↑ ↓</dt><dd>foncer ou freiner, et salto avant ou arrière en l'air</dd>
+    <dt>← →</dt><dd>tourner, et vriller en l'air ; maintenu à bonne vitesse, le rider se couche, main dans la neige</dd><dt>↑ ↓</dt><dd>foncer ou freiner, et salto avant ou arrière en l'air</dd>
     <dt>Espace</dt><dd>maintenir pour s'accroupir, relâcher pour sauter</dd><dt>E R F G</dt><dd>grabs en l'air : Indy, Méthode, Nose, Tail</dd>
     <dt>Maj</dt><dd>turbo, avec l'adrénaline gagnée en figures</dd><dt>V</dt><dd>regarder derrière</dd><dt>P</dt><dd>pause</dd><dt>M</dt><dd>musique</dd></dl></details>
 </div></main>

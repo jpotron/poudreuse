@@ -5,8 +5,8 @@ import {V,lerp} from './outils.js';
 const v=(...a)=>V(...a);
 // mêmes lumières que outils/atelier/panorama.js : sol = soleil, ciel = lumière du ciel, hz et lu = couleur de la brume (loin et côté soleil)
 export const AMBIANCES={
-  soleil:{nom:'Grand soleil',rendu:{air:[0,90,0,.55],oeil:[2.9,3.8,7,.55],ton:[1,2.2,1.40,.5],teinteO:[.82,.87,.97],teinteC:[1.005,1,1.005],halo:.035,net:.22},
-    dir:v(.62,.5,-.62).normalize(),sol:v(1.27,1.19,1.05),ciel:v(.25,.37,.60),hz:v(.40,.54,.76),lu:v(.26,.24,.18),brume:.00056,etoiles:0,aurore:0,neige:0,disque:1,rayons:.30,fen:.02,voile:0},
+  soleil:{nom:'Grand soleil',rendu:{air:[0,90,0,.55],oeil:[2.4,3.0,7,.55],ton:[1,2.42,1.32,.5],teinteO:[.84,.90,1.0],teinteC:[.985,1,1.022],halo:.035,net:.24},
+    dir:v(.72,.50,-.55).normalize(),sol:v(1.48,1.38,1.22),ciel:v(.25,.37,.60),hz:v(.34,.47,.66),lu:v(.30,.27,.20),brume:.00050,etoiles:0,aurore:0,neige:0,disque:1,rayons:.30,fen:.02,voile:0},
   couchant:{nom:'Soleil couchant',rendu:{air:[.0006,110,0,.68],oeil:[2.0,2.8,6.5,.45],ton:[1,2.2,1.32,.55],teinteO:[.84,.84,1],teinteC:[1,.985,1],halo:.05,net:.2},
     dir:v(-.5,.2,-.84).normalize(),sol:v(1.70,.80,.36),ciel:v(.25,.24,.42),hz:v(.44,.32,.42),lu:v(1.25,.62,.22),brume:.00085,etoiles:.12,aurore:0,neige:.10,disque:.8,rayons:.32,fen:1.3,voile:0},
   tempete:{nom:'Tempête de neige',rendu:{air:[0,60,0,.5],oeil:[2.5,3.2,6,.55],ton:[1,2.1,1.1,.5],teinteO:[.89,.92,.96],teinteC:[1,1,1],halo:.05,net:.2},

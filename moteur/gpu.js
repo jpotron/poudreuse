@@ -46,5 +46,6 @@ export class GPU {
   }
   jette(c) { if (!c) return; const gl = this.gl; for (const t of [c.t, c.z]) if (t) gl.deleteTexture(t); for (const r of [c.r, ...(c.R || [])]) if (r) gl.deleteRenderbuffer(r); if (c.f) gl.deleteFramebuffer(c.f); }
   tampon(cible, d, usage) { const gl = this.gl, b = gl.createBuffer(); gl.bindBuffer(cible, b); gl.bufferData(cible, d, usage || gl.STATIC_DRAW); return b; }
-  plein(P, c, tex, f) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, c ? c.f : null); gl.viewport(0, 0, c ? c.w : this.canvas.width, c ? c.h : this.canvas.height); gl.useProgram(P.p); for (const k in tex) this.lie(P, k, tex[k]); if (f) f(P.u); gl.bindVertexArray(this.vide); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  // passe plein écran ; tex : { nom: texture ou [texture, réglage de lecture] }
+  plein(P, c, tex, f) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, c ? c.f : null); gl.viewport(0, 0, c ? c.w : this.canvas.width, c ? c.h : this.canvas.height); gl.useProgram(P.p); for (const k in tex) { const t = tex[k]; if (Array.isArray(t)) this.lie(P, k, t[0], null, t[1]); else this.lie(P, k, t); } if (f) f(P.u); gl.bindVertexArray(this.vide); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 }

@@ -43,9 +43,16 @@ vec2 creuse(sampler2DArray T,float l,vec2 u,vec2 gx,vec2 gy,vec3 Vt,float am,flo
 `;
 // Ombres du soleil. uOmS : décor fixe, dessiné une seule fois en très grande finesse. uOmD : personnages, à chaque image.
 export const OMBRES = `
-uniform sampler2DShadow uOmS;uniform sampler2D uOmB,uOmH;uniform mat4 uOmM;uniform vec4 uOmK; // K : 1/taille, mètres couverts, profondeur couverte, largeur du soleil
+uniform sampler2DShadow uOmS;uniform sampler2D uOmH;
+#ifdef DOUCE
+uniform sampler2D uOmB;
+#endif
+uniform mat4 uOmM;uniform vec4 uOmK; // K : 1/taille, mètres couverts, profondeur couverte, largeur du soleil
 #ifndef BIAIS_FIXE
 #define BIAIS_FIXE .0003
+#endif
+#ifndef DECALE
+#define DECALE 1. // à augmenter quand un point de la carte couvre plus de quelques centimètres
 #endif
 #ifdef CORPS_OMBRE
 #ifndef NB_CORPS
@@ -59,7 +66,7 @@ uniform sampler2DShadow uOmD;uniform mat4 uOmN[NB_CORPS];uniform float uOmDOn; /
 const vec2 DISQ[8]=vec2[8](vec2(.354,0.),vec2(-.452,.414),vec2(.069,-.787),vec2(.569,.742),vec2(-.984,-.174),vec2(.888,-.522),vec2(-.314,.997),vec2(-.402,-.861));
 // loin : ensoleillement au-delà de la carte (1, ou celui qui a été calculé d'avance)
 float ombreL(vec3 P,vec3 N,vec2 ec,float loin){
-  float nl=dot(N,uSol);vec3 Q=P+N*(.012+.035*(1.-clamp(nl,0.,1.)));vec3 s=(uOmM*vec4(Q,1.)).xyz*.5+.5;float r=loin;
+  float nl=dot(N,uSol);vec3 Q=P+N*(.012+.035*(1.-clamp(nl,0.,1.)))*DECALE;vec3 s=(uOmM*vec4(Q,1.)).xyz*.5+.5;float r=loin;
   vec2 b=abs(s.xy-.5);
   if(max(b.x,b.y)<.498&&s.z<1.){
     // carte grossière (plus proche et plus loin aux alentours) : la plupart des points sont franchement au soleil ou à l'ombre
@@ -73,6 +80,8 @@ float ombreL(vec3 P,vec3 N,vec2 ec,float loin){
     for(int i=0;i<8;i++)r+=texture(uOmS,vec3(s.xy+R*DISQ[i]*e,s.z-BIAIS_FIXE*.4-.0004*pen));r*=.125;}
 #elif defined(UNE)
     r=texture(uOmS,vec3(s.xy,s.z-BIAIS_FIXE));
+#elif defined(ROND)
+    {float a=grain(ec)*6.2831853;vec2 e=vec2(cos(a),sin(a))*uOmK.x*1.7;mat2 R=mat2(e.x,e.y,-e.y,e.x);r=0.;for(int i=0;i<8;i++)r+=texture(uOmS,vec3(s.xy+R*DISQ[i],s.z-BIAIS_FIXE));r*=.125;}
 #else
     float e=uOmK.x*.9;r=.25*(texture(uOmS,vec3(s.xy+vec2(e,e*.4),s.z-BIAIS_FIXE))+texture(uOmS,vec3(s.xy+vec2(-e*.4,e),s.z-BIAIS_FIXE))+texture(uOmS,vec3(s.xy+vec2(-e,-e*.4),s.z-BIAIS_FIXE))+texture(uOmS,vec3(s.xy+vec2(e*.4,-e),s.z-BIAIS_FIXE)));
 #endif
@@ -285,7 +294,7 @@ export const PELLICULE = `uniform vec4 uTon;uniform vec3 uTeinteO,uTeinteC;
 vec3 agx(vec3 v){const mat3 A=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);v=A*max(v,vec3(1e-6));v=clamp(log2(v),-12.47393,4.026069);v=(v+12.47393)/16.5;vec3 x=v*v,y=x*x;return 15.5*y*x-40.14*y*v+31.96*y-6.868*x*v+.4298*x+.1191*v-.00232;}
 vec3 fin(vec3 v){const mat3 I=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);return I*v;}
 vec3 ecran(vec3 c){vec3 v=agx(c);float l=dot(v,vec3(.2126,.7152,.0722));v=pow(max(v*mix(uTeinteO,uTeinteC,smoothstep(.15,.75,l)),0.),vec3(uTon.y));l=dot(v,vec3(.2126,.7152,.0722));v=l+(v-l)*uTon.z;return fin(v);}`;
-// Options : MAL (vision blessée), VITESSE (flou qui file vers les bords), BORD (voile de couleur au bord de l'image : givre, danger)
+// Options : MAL (vision blessée), VITESSE (flou qui file vers les bords ; avec NETS, deux ronds restent nets), GOUTTES (eau sur la visière), CASQUE (bord sombre d'un casque), BORD (voile de couleur au bord de l'image : givre, danger)
 export const FINAL_F = PELLICULE + `in vec2 vUV;uniform sampler2D uT,uB,uO;uniform vec2 uPx;uniform float uTemps,uNet,uHalo;uniform vec4 uProj;uniform float uPli;out vec4 sortie;
 vec3 lire(vec2 u){vec3 c=texture(uT,u).rgb;return c/max(1.-uPli*max(c.r,max(c.g,c.b)),.016);}
 #ifdef RAYONS
@@ -298,26 +307,46 @@ float lu(vec3 c){return dot(c,vec3(.3,.59,.11));}
 uniform float uMal;
 #endif
 #ifdef VITESSE
-uniform float uVite;
+uniform float uVite;uniform vec2 uVers; // force, point de l'image vers lequel on file
+#ifdef NETS
+uniform vec3 uNets[2]; // ronds qui restent nets (centre, rayon en hauteurs d'image ; rayon 0 : aucun) : les personnages
+float net(){float k=1.;for(int i=0;i<2;i++)if(uNets[i].z>0.)k*=smoothstep(1.,2.4,length((vUV-uNets[i].xy)*vec2(uPx.y/uPx.x,1.))/uNets[i].z);return k;}
+#endif
 #endif
 #ifdef BORD
 uniform vec4 uBord;
 #endif
-void main(){float ex=texelFetch(uO,ivec2(0),0).r*uTon.x;vec2 c0=vUV-.5;vec3 bl=texture(uB,vUV).rgb,c=texture(uT,vUV).rgb;
+#ifdef GOUTTES
+uniform float uEau;
+// gouttes d'eau sur la visière : chacune agrandit et retourne ce qu'on voit derrière
+vec2 goutte(vec2 q,float n){vec2 g=vec2(n,n*uPx.x/uPx.y);vec2 i=floor(q*g),k=fract(q*g)-.5;float a=fract(sin(dot(i+n,vec2(127.1,311.7)))*43758.5),b=fract(a*57.3),s=.10+.30*b;k+=(vec2(a,b)-.5)*.45;float z=length(k*vec2(1.,.8));return a<uEau*1.05?k*(1.-smoothstep(s*.55,s,z))*-1.7/g:vec2(0.);}
+#endif
+#ifdef CASQUE
+uniform float uCasque;
+#endif
+void main(){vec2 U=vUV;
+#ifdef GOUTTES
+  if(uEau>.02){U+=goutte(U,9.)+goutte(U+.37,17.);U=clamp(U,.002,.998);}
+#endif
+  float ex=texelFetch(uO,ivec2(0),0).r*uTon.x;vec2 c0=U-.5;vec3 bl=texture(uB,U).rgb,c=texture(uT,U).rgb;
 #ifdef CONTOURS
   // sans points multiples par pixel : on fond les bords en escalier dans leur propre direction
-  {vec3 a=texture(uT,vUV+uPx*vec2(-1.,-1.)).rgb,b=texture(uT,vUV+uPx*vec2(1.,-1.)).rgb,d=texture(uT,vUV+uPx*vec2(-1.,1.)).rgb,e=texture(uT,vUV+uPx).rgb;float la=lu(a),lb=lu(b),ld=lu(d),le=lu(e),l=lu(c),mi=min(l,min(min(la,lb),min(ld,le))),ma=max(l,max(max(la,lb),max(ld,le)));
-   if(ma-mi>max(.03,ma*.12)){vec2 g=vec2(-((la+lb)-(ld+le)),(la+ld)-(lb+le));float m=1./(min(abs(g.x),abs(g.y))+max((la+lb+ld+le)*.03125,.008));g=clamp(g*m,-6.,6.)*uPx;vec3 p=.5*(texture(uT,vUV+g*(1./3.-.5)).rgb+texture(uT,vUV+g*(2./3.-.5)).rgb),q=p*.5+.25*(texture(uT,vUV-g*.5).rgb+texture(uT,vUV+g*.5).rgb);float k=lu(q);c=k<mi||k>ma?p:q;}}
+  {vec3 a=texture(uT,U+uPx*vec2(-1.,-1.)).rgb,b=texture(uT,U+uPx*vec2(1.,-1.)).rgb,d=texture(uT,U+uPx*vec2(-1.,1.)).rgb,e=texture(uT,U+uPx).rgb;float la=lu(a),lb=lu(b),ld=lu(d),le=lu(e),l=lu(c),mi=min(l,min(min(la,lb),min(ld,le))),ma=max(l,max(max(la,lb),max(ld,le)));
+   if(ma-mi>max(.03,ma*.12)){vec2 g=vec2(-((la+lb)-(ld+le)),(la+ld)-(lb+le));float m=1./(min(abs(g.x),abs(g.y))+max((la+lb+ld+le)*.03125,.008));g=clamp(g*m,-6.,6.)*uPx;vec3 p=.5*(texture(uT,U+g*(1./3.-.5)).rgb+texture(uT,U+g*(2./3.-.5)).rgb),q=p*.5+.25*(texture(uT,U-g*.5).rgb+texture(uT,U+g*.5).rgb);float k=lu(q);c=k<mi||k>ma?p:q;}}
 #endif
 #ifdef NET
-  vec3 n=texture(uT,vUV+vec2(0.,uPx.y)).rgb,s=texture(uT,vUV-vec2(0.,uPx.y)).rgb,e=texture(uT,vUV+vec2(uPx.x,0.)).rgb,o=texture(uT,vUV-vec2(uPx.x,0.)).rgb,mi=min(min(n,s),min(e,o)),ma=max(max(n,s),max(e,o));c=clamp(c+(c-(n+s+e+o)*.25)*uNet*2.6,min(mi,c)*.92,max(ma,c)*1.05);
+  vec3 n=texture(uT,U+vec2(0.,uPx.y)).rgb,s=texture(uT,U-vec2(0.,uPx.y)).rgb,e=texture(uT,U+vec2(uPx.x,0.)).rgb,o=texture(uT,U-vec2(uPx.x,0.)).rgb,mi=min(min(n,s),min(e,o)),ma=max(max(n,s),max(e,o));c=clamp(c+(c-(n+s+e+o)*.25)*uNet*2.6,min(mi,c)*.92,max(ma,c)*1.05);
 #endif
 #ifdef VITESSE
-  {float f=uVite*smoothstep(.04,.40,dot(c0,c0));if(f>.002){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 q=c;for(int i=1;i<8;i++)q+=texture(uT,vUV-c0*f*((float(i)-j)/8.)).rgb;c=q/8.;}}
+  {vec2 dv=U-uVers;float f=uVite*smoothstep(.04,.40,dot(dv,dv));
+#ifdef NETS
+  f*=net();
+#endif
+  if(f>.002){float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 q=c;for(int i=1;i<8;i++)q+=texture(uT,U-dv*f*((float(i)-j)/8.)).rgb;c=q/8.;}}
 #endif
   c=c/max(1.-uPli*max(c.r,max(c.g,c.b)),.016);c=mix(c,bl,uHalo);
 #ifdef RAYONS
-  c+=rayons(vUV);
+  c+=rayons(U);
 #endif
   c=ecran(c*ex);
   c*=1.-dot(c0,c0)*uTon.w;
@@ -326,6 +355,9 @@ void main(){float ex=texelFetch(uO,ivec2(0),0).r*uTon.x;vec2 c0=vUV-.5;vec3 bl=t
 #endif
 #ifdef BORD
   c=mix(c,uBord.rgb,uBord.a*smoothstep(.02,.50,dot(c0,c0)));
+#endif
+#ifdef CASQUE
+  c*=1.-uCasque*.85*smoothstep(.60,.72,length((vUV-.5)*vec2(1.,.92)));
 #endif
   c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy+fract(uTemps*7.)*61.,vec2(.06711056,.00583715))))-.5)*.016;sortie=vec4(c,1.);}`;
 export const FUSION_F = `in vec2 vUV;uniform sampler2D uA,uB;uniform int uMode;out vec4 sortie;void main(){vec2 u=vUV;if(uMode==0){sortie=vec4(texture(uA,u).rgb,texture(uB,u).r);}

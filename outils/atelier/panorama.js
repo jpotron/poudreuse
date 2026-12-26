@@ -1,7 +1,8 @@
 // Panorama lointain, un par météo : chaîne de montagnes érodée + ciel photographique, déjà éclairés et brumeux.
 // usage : node panorama.js relief | node panorama.js soleil|couchant|nuit|tempete
 (()=>{const {clamp,lerp,smooth,hash,bruit,fbm,alea,png,hdr,TMP}=require('./commun.js'),fs=require('fs'),{Worker,isMainThread,workerData,parentPort}=require('worker_threads');
-const N=1400,DEMI=12000,PAS=2*DEMI/N,quoi=isMainThread?process.argv[2]:workerData.quoi,F=TMP+'relief.bin',t0=Date.now();
+// relief2.bin (affine.c) : le même relief, deux fois plus fin
+const quoi=isMainThread?process.argv[2]:workerData.quoi,FIN=quoi!=='relief'&&fs.existsSync(TMP+'relief2.bin'),N=FIN?2800:1400,DEMI=12000,PAS=2*DEMI/N,F=TMP+(FIN?'relief2.bin':'relief.bin'),t0=Date.now();
 const top=n=>isMainThread&&console.log(n,((Date.now()-t0)/1000).toFixed(1)+' s');
 if(quoi==='relief'){const H=new Float32Array(N*N);
   const pics=[[-2300,-4700,1750,1500],[2900,-5600,2000,1800],[700,-9300,2150,2300],[-5200,-7600,1700,1900],[5600,-2600,1500,1700],[-5400,-800,1500,1700],[3900,4300,1650,1900],[-2900,5100,1750,1900],[400,7800,1900,2400],[-8200,2600,1500,2100],[8600,-6900,1800,2200],[8200,2400,1500,2000]];
@@ -22,7 +23,7 @@ if(quoi==='relief'){const H=new Float32Array(N*N);
 }else{
   const b=fs.readFileSync(F),H=new Float32Array(b.buffer,b.byteOffset,N*N);const alt=(x,z)=>{const u=clamp((x+DEMI)/PAS-.5,0,N-1.001),v=clamp((z+DEMI)/PAS-.5,0,N-1.001),i=u|0,j=v|0,a=u-i,c=v-j,o=j*N+i;return H[o]*(1-a)*(1-c)+H[o+1]*a*(1-c)+H[o+N]*(1-a)*c+H[o+N+1]*a*c;};
   const A={ // mêmes lumières que js/ciel.js (soleil, ciel au-dessus, rebond de la neige)
-    soleil:{dir:[.62,.5,-.62],sol:[1.30,1.17,.97],ciel:[.25,.37,.60],brume:3.1e-5,hz:[.40,.54,.76],lueur:[.42,.36,.24],hdr:'kloofendal_48d_partly_cloudy_puresky.hdr',gain:.72,teinte:[.96,1,1.06],mer:.35},
+    soleil:{dir:[.72,.50,-.55],sol:[1.55,1.38,1.14],ciel:[.33,.47,.72],brume:2.8e-5,hz:[.34,.47,.66],lueur:[.33,.32,.27],voiles:1,mer:.35},
     couchant:{dir:[-.5,.2,-.84],sol:[1.70,.80,.36],ciel:[.25,.24,.42],brume:5.2e-5,hz:[.44,.32,.42],lueur:[1.25,.62,.22],hdr:'belfast_sunset_puresky.hdr',gain:.50,teinte:[1.08,.93,.95],mer:.6},
     nuit:{dir:[.45,.6,-.66],sol:[.17,.23,.38],ciel:[.030,.050,.105],brume:3.6e-5,hz:[.028,.052,.100],lueur:[.030,.042,.065],gain:1,mer:.5},
     tempete:{dir:[.4,.75,-.5],sol:[.10,.11,.12],ciel:[.44,.50,.57],brume:30e-5,hz:[.56,.615,.665],lueur:[.05,.05,.04],gain:1,mer:0}}[quoi];
@@ -32,6 +33,11 @@ if(quoi==='relief'){const H=new Float32Array(N*N);
     const k=Math.log(hEl/(Math.PI/2))/Math.log(sEl/(Math.PI/2)),nb=A.hdr[0]==='k'?.55:1;
     ciel=(az,el)=>{const e=Math.pow(Math.max(el,.0005)/(Math.PI/2),lerp(1,k,1))*Math.PI/2,x=(((az-sAz+hAz)/(2*Math.PI)%1)+1)%1*I.w,y=(Math.PI/2-Math.max(e,.012))/Math.PI*I.h-.5;const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,o=(a,b)=>(clamp(b,0,I.h-1)*I.w+(a%I.w+I.w)%I.w)*3,p=o(i,j),q=o(i+1,j),r=o(i,j+1),s=o(i+1,j+1);
       return[0,1,2].map(c=>Math.min(9,((I.d[p+c]*(1-u)+I.d[q+c]*u)*(1-v)+(I.d[r+c]*(1-u)+I.d[s+c]*u)*v)*A.gain*A.teinte[c]));};}
+  else if(A.voiles)ciel=(az,el)=>{ // bleu d'altitude, plus clair vers l'horizon et près du soleil, et longs voiles effilés par le vent
+      const e=Math.max(el,0),t=Math.pow(clamp(e/1.25),.50),b=[lerp(.300,.046,t),lerp(.470,.172,t),lerp(.720,.480,t)],D=[Math.sin(az)*Math.cos(e),Math.sin(e),-Math.cos(az)*Math.cos(e)],m=Math.max(0,D[0]*S[0]+D[1]*S[1]+D[2]*S[2]),h=Math.pow(m,5)*.10+Math.pow(m,40)*.20+Math.pow(m,400)*.6;
+      const p=1/(Math.sin(e)+.13),X=D[0]*p,Z=D[2]*p,c=Math.cos(.55),s=Math.sin(.55),u=(X*c-Z*s),v=(X*s+Z*c),w1=fbm(u*.55+3,v*.55+8,4,21)-.5,w2=fbm(u*.55+31,v*.55+18,4,22)-.5,U=u*.42+w1*1.5,V2=v*1.9+w2*2.3+w1;
+      const q=fbm(U*1.15+4,V2*1.15,7,23,0,.56),f=1-Math.abs(2*fbm(U*1.9+9,V2*3.1+q*2,5,24,0,.6)-1),ou=smooth(.36,.62,fbm(u*.30+7,v*.30+2,3,25)),v1=smooth(.44,.78,q*.72+f*.28)*ou,k=clamp(v1*1.05)*smooth(.02,.12,e)*(.35+.65*smooth(1.35,.45,e));
+      return[0,1,2].map(i=>lerp(b[i]+h*[1.2,1,.75][i],[.95,.98,1.03][i]*(1.02+h*1.3),k*.60));};
   else if(quoi==='nuit'){const E=[];const R=alea(3);for(let i=0;i<5200;i++){const y=R(),a=R()*6.2832,m=Math.pow(R(),7);E.push([a,Math.asin(y),.10+m*2.6,R()]);}const G=new Map(),cle=(a,e)=>((a*57.3/1.5)|0)+','+((e*57.3/1.5)|0);for(const e of E){const k=cle(e[0],e[1]);(G.get(k)||G.set(k,[]).get(k)).push(e);}
     ciel=(az,el)=>{const a=(az+6.2832)%6.2832,e=Math.max(el,0),t=smooth(0,1.1,e),c=[lerp(.030,.0045,t),lerp(.062,.0105,t),lerp(.120,.034,t)];const D=[Math.sin(az)*Math.cos(e),Math.sin(e),-Math.cos(az)*Math.cos(e)];
       // voie lactée
@@ -48,7 +54,7 @@ if(quoi==='relief'){const H=new Float32Array(N*N);
   {const sens=alX?Math.sign(pX):Math.sign(pZ);for(let q=0;q<N;q++){const m=sens>0?N-1-q:q;for(let p=0;p<N;p++){const i=alX?m:p,j=alX?p:m,o=j*N+i;const fi=i+pX,fj=j+pZ;if(fi<0||fj<0||fi>N-1||fj>N-1)continue;let s,h;if(alX){const a=Math.floor(fj),t=fj-a,i2=Math.round(fi),o1=a*N+i2,o2=Math.min(N-1,a+1)*N+i2;s=lerp(O[o1],O[o2],t);h=lerp(H[o1],H[o2],t);}else{const a=Math.floor(fi),t=fi-a,j2=Math.round(fj),o1=j2*N+a,o2=j2*N+Math.min(N-1,a+1);s=lerp(O[o1],O[o2],t);h=lerp(H[o1],H[o2],t);}O[o]=Math.max(s,h)-des;}}}
   const omb=(x,z,y)=>{const u=clamp((x+DEMI)/PAS-.5,0,N-1.001),v=clamp((z+DEMI)/PAS-.5,0,N-1.001),i=u|0,j=v|0,a=u-i,c=v-j,o=j*N+i;const s=O[o]*(1-a)*(1-c)+O[o+1]*a*(1-c)+O[o+N]*(1-a)*c+O[o+N+1]*a*c;return smooth(26,-14,s-y);};
   // creux : relief lissé
-  const fl=(X,r)=>{let a=Float32Array.from(X);for(let p=0;p<2;p++)for(const ax of[1,N]){const d=new Float32Array(N*N);for(let l=0;l<N;l++){let s=0;const o=k=>ax===1?l*N+clamp(k,0,N-1):clamp(k,0,N-1)*N+l;for(let k=-r;k<=r;k++)s+=a[o(k)];for(let k=0;k<N;k++){d[o(k)]=s/(2*r+1);s+=a[o(k+r+1)]-a[o(k-r)];}}a=d;}return a;};const F1=fl(H,5),F2=fl(H,18);
+  const fl=(X,r)=>{let a=Float32Array.from(X);for(let p=0;p<2;p++)for(const ax of[1,N]){const d=new Float32Array(N*N);for(let l=0;l<N;l++){let s=0;const o=k=>ax===1?l*N+clamp(k,0,N-1):clamp(k,0,N-1)*N+l;for(let k=-r;k<=r;k++)s+=a[o(k)];for(let k=0;k<N;k++){d[o(k)]=s/(2*r+1);s+=a[o(k+r+1)]-a[o(k-r)];}}a=d;}return a;};const F1=fl(H,FIN?8:5),F2=fl(H,FIN?36:18);
   const lu=(T,x,z)=>{const i=clamp((x+DEMI)/PAS|0,0,N-1),j=clamp((z+DEMI)/PAS|0,0,N-1);return T[j*N+i];};
   top('ombres');
   const NW=4,partie=isMainThread?-1:workerData.p;
@@ -58,7 +64,7 @@ if(quoi==='relief'){const H=new Float32Array(N*N);
   const COD=c=>Math.sqrt(1.004*c/(1+c));const im=new Uint8Array(w*h*4),acc=new Float32Array(h*4),D=new Float32Array(HH),T=new Uint8Array(HH);
   const colonnes=(X0,X1)=>{
   for(let X=X0;X<X1;X++){const az=((X+.5)/W-.5)*2*Math.PI,sx=Math.sin(az),cz=-Math.cos(az);D.fill(0);let y0=0,qp=-9,rp=1500;
-    for(let r=1500,pas=8;r<DEMI*1.35;r+=pas){pas=Math.max(6,r*.0022);const x=sx*r,z=cz*r;if(Math.abs(x)>DEMI-40||Math.abs(z)>DEMI-40)break;let y=alt(x,z),t=0;if(A.mer){const n=nap(x,z);if(n>y){y=n;t=1;}}
+    for(let r=1500,pas=8;r<DEMI*1.35;r+=pas){pas=Math.max(5,r*.0011);const x=sx*r,z=cz*r;if(Math.abs(x)>DEMI-40||Math.abs(z)>DEMI-40)break;let y=alt(x,z),t=0;if(A.mer){const n=nap(x,z);if(n>y){y=n;t=1;}}
       const qf=rang(Math.atan2(y,r))*HH,q=Math.min(HH-1,Math.floor(qf));for(;y0<=q;y0++){D[y0]=qp>=y0-1.5&&qf>qp?lerp(rp,r,clamp((y0+.5-qp)/(qf-qp))):r;T[y0]=t;}qp=qf;rp=r;}
     const B=brume(az);
     for(let Y=0;Y<HH;Y++){const el=elev((Y+.5)/HH);let c,m=0;if(D[Y]>0){const r=D[Y],x=sx*r,z=cz*r,y=Math.tan(el)*r;m=1;let n,alb,ao=1,om=1;
@@ -67,7 +73,7 @@ if(quoi==='relief'){const H=new Float32Array(N*N);
           const rg=(a,b)=>{const q=1-Math.abs(2*bruit(a,b,91)-1);return q*q;};const d1=14*rg(x/46+y/60,z/46-y/80)+6*rg(x/19-y/22,z/19+y/30),d2=14*rg((x+de1)/46+y/60,z/46-y/80)+6*rg((x+de1)/19-y/22,z/19+y/30),d3=14*rg(x/46+y/60,(z+de1)/46-y/80)+6*rg(x/19-y/22,(z+de1)/19+y/30);
           const f=clamp((s0-.45)*1.3,.06,1);gx+=(d2-d1)/de1*f*.75;gz+=(d3-d1)/de1*f*.75;const l=1/Math.hypot(gx,1,gz);n=[-gx*l,l,-gz*l];
           const cr=(F1[0]!==undefined?lu(F1,x,z)-y:0),c2=lu(F2,x,z)-y;ao=clamp(1-cr/90,.5,1.12)*clamp(1-c2/420,.55,1.08);om=omb(x,z,y+4);
-          const b=fbm(x/85+y/70,z/85,4,50),pn=1/Math.hypot(s0,1),neige=smooth(.60,.70,pn+(b-.5)*.36+clamp(cr/110,-.10,.16));
+          const b=fbm(x/85+y/70,z/85,4,50),pn=1/Math.hypot(s0,1),neige=FIN?smooth(.505,.565,pn+(b-.5)*.24+clamp(cr/90,-.12,.16)):smooth(.60,.70,pn+(b-.5)*.36+clamp(cr/110,-.10,.16));
           const st=bruit(y/38+b*5,b*3+x/160,55),ro=lerp(.085,.20,st*.55+b*.45),roc=[ro*1.06,ro*1.0,ro*.97];const fo=smooth(-150,-420,y+(b-.5)*320)*smooth(.52,.72,pn);const fv=.028+.035*bruit(x/13,z/13,66)+.22*smooth(.62,.9,bruit(x/22,z/22,67));
           alb=[0,1,2].map(k=>lerp(lerp(roc[k],[.88,.91,.95][k],neige),fv*[.8,1,.95][k],fo*.88));
           const nl=Math.max(0,n[0]*S[0]+n[1]*S[1]+n[2]*S[2]),wr=clamp((nl+.12)/1.12)*neige+nl*(1-neige);c=[0,1,2].map(k=>alb[k]*(A.sol[k]*wr*om+(A.ciel[k]*(.55+.45*n[1])+A.sol[k]*.07*(1-n[1]*.5))*ao));}

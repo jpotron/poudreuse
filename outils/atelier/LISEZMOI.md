@@ -4,11 +4,14 @@ Le jeu n'utilise pas ce dossier : il lit seulement les fichiers déjà prêts da
 | Pour refaire | Commande | Durée |
 |---|---|---|
 | Panoramas (soleil, couchant, nuit, tempete) | `node panorama.js relief`, puis `node panorama.js soleil`… | environ 3 min 30 chacun |
+| Relief plus fin (ciel de soleil) | après `relief` : compiler `affine.c`, puis `./affine sortie/relief.bin sortie/relief2.bin` | une seconde |
+| Gerbe de neige | compiler `gerbe.c`, sortie brute 1024x1024 RVBA à convertir en WebP | une seconde |
 | Neige, piste, branche, bouffées | `node textures.js <nom>` | moins d'une minute |
 | Conversion en WebP et matériaux | Blender, `images.py` | quelques secondes |
 | Chalet proche, puis lointain | `node chalet.mjs`, puis `node chalet.mjs loin` | quelques secondes |
 | Loup | `node loup.mjs` | quelques secondes |
-| Snowboardeur | Blender, `rider1.py`, `rider2.py`, `rider3.py` dans cet ordre | environ 2 min |
+| Snowboardeur | Blender, `rider1.py`, `rider2.py`, `rider3.py` dans cet ordre, puis effacer `rider-base.bin` | environ 2 min |
+| Sac, bretelles, capuche, pantalon ample | `python3 sac.py` (sans Blender ; part de `rider-base.bin`) | quelques secondes |
 
 Blender se lance ainsi : `blender -b --python rider2.py -- <dossier de sortie>`.
 Panoramas : couleur codée en racine(c/9), 4096x1024, hauteur de -24 à 90 degrés.

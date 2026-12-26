@@ -5,6 +5,8 @@
 ## Comment c'est fait
 - `moteur/` : moteur 3D commun à tous les jeux (lumière, ombres, rayons, halos, passage à l'écran, réglage de la fluidité). **Ne pas modifier ici** : c'est une copie de `E:\JM\Claude\Moteur commun\moteur`. Corriger là-bas, puis `node outils/partage.mjs copie poudreuse`.
 - `js/moteur.js`, `js/shaders.js` : ce qui est propre à ce jeu (neige, sapins en volume de près et en photo au loin, traces, personnages, rétroviseur).
+- Accueil (`accueil`, `envol` dans `js/jeu.js`) : le rider dans son grand virage, presque arrêté dans le temps, arrière-plan flou (`profondeur` dans `js/moteur.js`) ; au départ, le temps repart et la caméra passe derrière lui.
+- Grand virage (`grandVirage`, `poseVirage`, `souleve`) : à fond sur la carre, plus de 38 km/h. Poudre : `assets/gerbe.webp` ; grains et mottes : programme `motte` ; ombre au sol : programme `voile`.
 - `js/ciel.js` : les quatre ambiances. `rendu` règle l'image de chacune (clarté, contraste, teintes, rayons).
 - `js/monde.js` montagne et obstacles · `js/corps.js` snowboardeur et loup · `js/jeu.js` partie, commandes, affichage · `js/sons.js`.
 - three.js ne sert qu'aux calculs de formes ; il ne dessine rien.
