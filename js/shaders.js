@@ -77,7 +77,7 @@ export const PROF_V=`layout(location=0)in vec3 aP;uniform mat4 uVP,uM;void main(
 export const RIEN_F=`void main(){}`;
 // personnage : 13 os, plis et coutures dans les textures, couleurs de la tenue choisies par le jeu
 const OS=(n)=>`uniform vec4 uOs[${n*3}];void os(vec4 J,vec4 W,vec3 p,vec3 n,out vec3 q,out vec3 m,vec3 t,out vec3 u){vec4 a=vec4(0),b=a,c=a;for(int i=0;i<4;i++){int j=int(J[i]+.5)*3;float w=W[i];a+=uOs[j]*w;b+=uOs[j+1]*w;c+=uOs[j+2]*w;}vec4 h=vec4(p,1.);q=vec3(dot(a,h),dot(b,h),dot(c,h));m=vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n));u=vec3(dot(a.xyz,t),dot(b.xyz,t),dot(c.xyz,t));}`;
-export const CORPS_V=`layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in vec4 aT;layout(location=3)in vec2 aUV;layout(location=4)in vec4 aJ;layout(location=5)in vec4 aW;${AVANCE}uniform vec3 uCam;uniform mat4 uVP;${OS(19)}out vec3 vP,vN,vR;out vec4 vT;out vec2 vUV;flat out int vK;
+export const CORPS_V=`layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in vec4 aT;layout(location=3)in vec2 aUV;layout(location=4)in vec4 aJ;layout(location=5)in vec4 aW;${AVANCE}uniform vec3 uCam;uniform mat4 uVP;${OS(25)}out vec3 vP,vN,vR;out vec4 vT;out vec2 vUV;flat out int vK;
 void main(){vec3 q,m,t;os(aJ,aW,aP,aN.xyz,q,m,aT.xyz,t);vP=q;vN=m;vT=vec4(t,aT.w);vUV=aUV;vR=aP;vK=int(floor(aN.w*127.+.5));gl_Position=avance(uVP,q,uCam,.12);}`;
 export const CORPS_F=COM+OMBRES+OMBRE1+MOBILE+`in vec3 vP,vN,vR;in vec4 vT;in vec2 vUV;flat in int vK;uniform sampler2D uRN,uRM;uniform vec3 uCol[11];uniform float uGivre,uMate;out vec4 s;
 float h1(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -92,7 +92,7 @@ void main(){vec3 D=vP-uCam;float d=length(D);vec3 V=D/d,Ng=normalize(vN),T1=norm
  if(verre||vK==4){vec3 e=R.y>-.4?pano(R):uCielM*.8+uSolC*.4;float f=verre?mix(.34,.80,uMate)+mix(.60,.20,uMate)*pow(1.-nv,4.):(.04+.9*pow(1.-nv,5.))*(1.-.72*uMate);c=c*(verre?.35:1.)+e*(verre?mix(vec3(1.),uCol[8]*1.25+.03,.90*nv+.08):vec3(1.))*f*ao;c+=uSolC*so*max(nl,0.)*min(eclat(N,V,uSol,ro,vec3(verre?.09:.05)),vec3(40.));}
  else{float f=pow(1.-nv,3.);c+=(alb*.7+.05)*(uCielM*1.1+uSolC*(.35+.65*so)*.55*max(dot(V,uSol),0.))*f*ao*.9;c+=uSolC*so*max(nl,0.)*min(eclat(N,V,uSol,ro,vec3(.04)),vec3(4.))*(vK==2||vK==0?1.:.6)+ambi(R)*refletAmb(vec3(.035),ro,max(nv,.02))*ao*.6;}
  s=sortie(air(c,V,d));}`;
-export const CORPS_P=`layout(location=0)in vec3 aP;layout(location=4)in vec4 aJ;layout(location=5)in vec4 aW;uniform mat4 uVP;${OS(19)}void main(){vec3 q,m,t;os(aJ,aW,aP,aP,q,m,aP,t);gl_Position=uVP*vec4(q,1.);}`;
+export const CORPS_P=`layout(location=0)in vec3 aP;layout(location=4)in vec4 aJ;layout(location=5)in vec4 aW;uniform mat4 uVP;${OS(25)}void main(){vec3 q,m,t;os(aJ,aW,aP,aP,q,m,aP,t);gl_Position=uVP*vec4(q,1.);}`;
 // loup : le pelage est fait de fines couches superposées
 export const LOUP_V=`layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in vec4 aC;layout(location=4)in vec4 aJ;layout(location=5)in vec4 aW;${AVANCE}uniform vec3 uCam;uniform mat4 uVP;uniform float uNC;${OS(19)}out vec3 vP,vN,vR,vC;out float vH,vL;
 void main(){float h=float(gl_InstanceID)/max(uNC-1.,1.);vec3 n=normalize(aN.xyz),p=aP+(n+vec3(0.,-.30,-.95)*h*.85)*h*aC.w*.07,q,m,t;os(aJ,aW,p,n,q,m,n,t);vP=q;vN=m;vR=aP;vC=aC.rgb*aC.rgb;vH=h;vL=aC.w*.07;gl_Position=avance(uVP,q,uCam,.12);}`;

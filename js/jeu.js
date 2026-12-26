@@ -173,26 +173,27 @@ function majLoup(dt){if(!L.on){if(etat==='jeu'&&J.d>prochLoup){prochLoup=J.d+550
 
 // ---------- pose et orientation du rider ----------
 const mX=V(),mY=V(),mZ=V(),mm=new THREE.Matrix4(),qb=new THREE.Quaternion(),q1=new THREE.Quaternion(),AX=V(1,0,0),AY=V(0,1,0),AZ=V(0,0,1),nor=V();
-const POS={ride:{acc:.36,tw:.45,m0:V(.3,1.0,-.62),m1:V(.12,1.02,.6)},tuck:{acc:.82,tw:.75,m0:V(.42,.74,-.42),m1:V(.38,.74,.0)},charge:{acc:.98,tw:.3,m0:V(.35,.62,-.6),m1:V(-.1,.72,.66)},air:{acc:.6,tw:.35,m0:V(.12,1.2,-.78),m1:V(.02,1.18,.78)},rail:{acc:.55,tw:.25,m0:V(.12,1.12,-.8),m1:V(.02,1.15,.8)},chute:{acc:.75,tw:0,m0:V(.2,1.25,-.7),m1:V(.3,1.1,.72)}};
-const cib={m0:V(),m1:V()};
+// l0, l1 : place de chaque main libre depuis son épaule, dans le repère du buste (haut, extérieur, avant)
+const POS={ride:{acc:.36,tw:.45,l0:V(-.14,.27,.42),l1:V(-.26,.42,.12)},tuck:{acc:.82,tw:.75,l0:V(-.05,-.04,.43),l1:V(-.13,-.03,.38)},charge:{acc:.98,tw:.3,l0:V(-.22,.26,.30),l1:V(-.24,.42,-.02)},rail:{acc:.55,tw:.25,l0:V(-.06,.47,.23),l1:V(.06,.50,.08)},chute:{acc:.75,tw:0,l0:V(.12,.42,.16),l1:V(.05,.44,.08)}};
+const CONTACT=['m0','m1','n0','n1','d0','d1'],cib={l0:V(),l1:V()};
 // positions en l'air : on se déplie à l'impulsion, le corps mène la rotation, puis les jambes se tendent pour la réception
-const air={m0:V(),m1:V()},melange=(o,c,k)=>{if(k<=0)return;for(const n of['acc','tw','av','cambre','rx','ry','rz','p0','p1','tete','bas'])o[n]=lerp(o[n]||0,c[n]||0,k);o.m0.lerp(c.m0,k);o.m1.lerp(c.m1,k);};
-const PA={pop:{acc:.04,tw:.3,cambre:.22,m0:V(.12,1.52,-.5),m1:V(.02,1.45,.5),bas:-.1},vol:{acc:.17,tw:.3,rx:.1,m0:V(.1,1.34,-.74),m1:V(.0,1.22,.74),bas:.25},
-  vrille:{acc:.42,tw:.2,m0:V(.36,1.12,-.3),m1:V(.32,1.1,.26)},boule:{acc:1.02,tw:.1,m0:V(.33,.62,-.36),m1:V(.33,.62,.36),bas:.5},recep:{acc:.2,tw:.4,rx:-.12,m0:V(.2,1.14,-.74),m1:V(.08,1.16,.74),bas:.75}};
+const air={l0:V(),l1:V()},melange=(o,c,k)=>{if(k<=0)return;for(const n of['acc','tw','av','cambre','rx','ry','rz','p0','p1','tete','bas'])o[n]=lerp(o[n]||0,c[n]||0,k);for(const n of['l0','l1'])if(c[n])o[n].lerp(c[n],k);};
+const PA={pop:{acc:.04,tw:.3,cambre:.22,l0:V(.12,.38,.30),l1:V(.04,.47,.12),bas:-.1},vol:{acc:.17,tw:.3,rx:.1,l0:V(-.04,.45,.25),l1:V(-.10,.48,.10),bas:.25},
+  vrille:{acc:.42,tw:.2,l0:V(-.15,.05,.37),l1:V(-.18,.07,.33)},boule:{acc:1.02,tw:.1,l0:V(-.18,.12,.36),l1:V(-.18,.12,.36),bas:.5},recep:{acc:.2,tw:.4,rx:-.12,l0:V(-.10,.43,.27),l1:V(-.12,.48,.12),bas:.75}};
 function poseAir(){const a=J.air,v=clamp(J.vs/7.4,-1,1),f=clamp(Math.abs(J.vf)/6.3,0,1);Object.assign(air,{acc:0,tw:0,av:0,cambre:0,rx:0,ry:0,rz:0,p0:0,p1:0,tete:0,bas:0});melange(air,J.tl0<.7?PA.recep:PA.vol,1);
   // petit « shifty » de style quand on vole droit
   const calme=(1-Math.abs(v))*(1-f)*smooth(.5,1,J.tl0);air.ry+=Math.sin(a*2.6)*.38*calme;air.tw-=Math.sin(a*2.6)*.3*calme;
-  melange(air,PA.vrille,Math.abs(v));air.tw+=v*.75;air.tete=v*.85;air.ry-=v*.22;const c=Math.cos(v*.5),s=Math.sin(v*.5);for(const m of[air.m0,air.m1])m.set(m.x*c+m.z*s,m.y,m.z*c-m.x*s);
+  melange(air,PA.vrille,Math.abs(v));air.tw+=v*.75;air.tete=v*.85;air.ry-=v*.22;air.l0.y+=v*.13;air.l1.y-=v*.13;// le bras du côté de la rotation s'ouvre, l'autre se ramène
   melange(air,PA.boule,f*smooth(.1,.38,a));if(J.vf>1)air.cambre+=.5*f*(1-smooth(.15,.45,a));
-  if(J.grab){const h=J.grabs[J.grab]||0,g=GRABS[J.grab],st=lerp(.55,1.08,smooth(.05,.6,h));melange(air,g,1);air.rx*=st;air.ry*=st;air.rz*=st;air.tw+=v*.2;}
+  if(J.grab){const h=J.grabs[J.grab]||0,g=GRABS[J.grab],st=lerp(.55,1.08,smooth(.05,.6,h));melange(air,g,1);air.rx*=st;air.ry*=st;air.rz*=st;air.tw+=v*.2;}for(const n of CONTACT)air[n]=GRABS[J.grab]?.[n];
   melange(air,PA.pop,(1-smooth(.1,.3,a))*(J.grab?.4:1)*(J.tl0>.7?1:.5));if(!J.grab)melange(air,PA.recep,smooth(.42,.12,J.tl)*(1-f*.5));return air;}
 // couché dans le virage : très bas sur les jambes, buste ouvert vers l'avant, une main au ras de la neige, l'autre haute derrière pour l'équilibre
-const PV={pointes:{acc:.88,tw:.42,av:-.10,haut:V(.10,1.30,.80),x:.70,z:-.50},talons:{acc:.93,tw:.92,av:-.12,haut:V(.34,1.34,.74),x:.60,z:-.62}},vS=V(),qS=new THREE.Quaternion(),vH=V();
+const PV={pointes:{acc:.88,tw:.42,av:-.10,libre:V(.10,.47,-.14),x:.70,z:-.50},talons:{acc:.93,tw:.92,av:-.12,libre:V(.02,.53,.10),x:.57,z:-.74}},vS=V(),qS=new THREE.Quaternion(),vP=V(),vN=V(),vD=V();
 function poseVirage(){const k=J.carve,cs=Math.cos(J.spin)>=0?1:-1,s=Math.sign(J.pen)||1,c=s*cs>0?PV.pointes:PV.talons,g=rider.g,ax=Math.cos(J.th),az=Math.sin(J.th);
   cib.acc=lerp(cib.acc,c.acc,k);cib.tw=lerp(cib.tw,c.tw*cs,k);cib.av=lerp(cib.av,c.av*cs,k);cib.pen=lerp(cib.pen,cib.pen*.35,k);cib.tete=lerp(cib.tete||0,s*cs>0?.15:-.1,k);cib.bas=lerp(cib.bas||0,.15,k);
   // point de la neige visé par la main avant, ramené dans le repère du rider
   const lx=c.x*s*(.55+.45*Math.min(1,Math.abs(J.pen))),lz=-c.z,x=J.x+ax*lx+az*lz,d=J.d-az*lx+ax*lz,y=W.hauteur(x,d)+.05+.02*Math.sin(ciel.U.t.value*23);vS.set(x,y,-d).sub(g.position).applyQuaternion(qS.copy(g.quaternion).invert());
-  const a=cs>0?cib.m0:cib.m1,b=cs>0?cib.m1:cib.m0;a.lerp(vS,k);const p=smooth(.45,.95,k);if(cs>0)cib.p0=p;else cib.p1=p;vH.copy(c.haut);vH.z*=cs;b.lerp(vH,k);J.main=p>.5?V(x,y,-d):null;}
+  const b=cs>0?cib.l1:cib.l0;cib[cs>0?'m0':'m1']=vS;const p=smooth(.45,.95,k);if(cs>0)cib.p0=p;else cib.p1=p;const q=qS.copy(g.quaternion).invert(),i=cs>0?0:1;cib['n'+i]=vN.copy(J.n).negate().applyQuaternion(q);cib['d'+i]=vD.set(ax*s*.8-az*.5,0,az*s*.8+ax*.5).applyQuaternion(q);b.lerp(c.libre,k);J.main=p>.5?V(x,y,-d):null;}
 function placer(dt){const sx=Math.sin(J.th),cz=-Math.cos(J.th);
   if(J.mode==='sol'||J.mode==='chute'){const a=W.pente(J.o,J.x,J.d,1,0,.5),b=W.pente(J.o,J.x,J.d,0,1,.5);nor.set(-a,1,b).normalize();}else if(J.mode==='rail'){const p=J.vy/J.v;nor.set(-p*sx,1,-p*cz).normalize();}else{const p=clamp(J.vy/Math.max(6,Math.hypot(J.vx,J.vd)),-.75,.35)*.75;nor.set(-p*sx,1,-p*cz).normalize();}
   J.n.lerp(nor,1-Math.exp(-dt*(J.mode==='air'?4:16))).normalize();mZ.set(-sx,0,-cz);mZ.addScaledVector(J.n,-mZ.dot(J.n)).normalize();mX.crossVectors(J.n,mZ);qb.setFromRotationMatrix(mm.makeBasis(mX,J.n,mZ));
@@ -202,10 +203,10 @@ function placer(dt){const sx=Math.sin(J.th),cz=-Math.cos(J.th);
   if(J.mode==='air')J.leve=amorti(J.leve||0,1,8,dt);else J.leve=amorti(J.leve||0,0,14,dt);g.position.y+=(.86-lerp(.9,.47,p.acc))*.85*J.leve;
   if(J.mode==='chute')g.position.y+=.25;
   let c;if(J.mode==='chute')c=POS.chute;else if(J.mode==='air')c=poseAir();else if(J.mode==='rail')c=C.saut?POS.charge:POS.rail;else c=C.saut?POS.charge:C.y>.3||J.turbo?POS.tuck:POS.ride;
-  const k=J.mode==='sol'?Math.abs(J.virage):0;cib.acc=clamp(c.acc+k*.22+J.compress*.55,0,1.02);cib.tw=c.tw+(J.mode==='sol'&&C.saut?C.x*.55:0);for(const n of['rx','ry','rz','p0','p1','tete','bas'])cib[n]=c[n]||0;cib.cambre=c.cambre||0;cib.av=(c.av||0)+(J.mode==='rail'?(C.y>.3?-1.2:C.y<-.3?1.2:0):0);cib.pen=J.virage*Math.cos(J.spin)*(J.mode==='sol'?1.6:0);cib.regard=J.mode==='sol'||J.mode==='rail'?(Math.cos(J.spin)>=-.05?1:-1):1;cib.m0.copy(c.m0);cib.m1.copy(c.m1);
+  const k=J.mode==='sol'?Math.abs(J.virage):0;cib.acc=clamp(c.acc+k*.22+J.compress*.55,0,1.02);cib.tw=c.tw+(J.mode==='sol'&&C.saut?C.x*.55:0);for(const n of['rx','ry','rz','p0','p1','tete','bas'])cib[n]=c[n]||0;cib.cambre=c.cambre||0;cib.av=(c.av||0)+(J.mode==='rail'?(C.y>.3?-1.2:C.y<-.3?1.2:0):0);cib.pen=J.virage*Math.cos(J.spin)*(J.mode==='sol'?1.6:0);cib.regard=J.mode==='sol'||J.mode==='rail'?(Math.cos(J.spin)>=-.05?1:-1):1;const sw=cib.regard<0;cib.l0.copy(sw?c.l1:c.l0);cib.l1.copy(sw?c.l0:c.l1);if(sw)cib.tw-=2*c.tw;for(const n of CONTACT)cib[n]=c[n];
   if(J.carve>.02&&J.mode==='sol')poseVirage();
-  const t=ciel.U.t.value,o=.03+J.v*.0008;cib.m0.y+=Math.sin(t*3.1)*o+k*.12;cib.m1.y+=Math.sin(t*2.7+1)*o+k*.2;if(J.mode==='chute'){cib.m0.y+=Math.sin(t*13)*.35;cib.m1.y+=Math.cos(t*11)*.35;}
-  rider.viser(cib,J.mode==='air'?(J.air<.2?15:J.grab?11:8.5):9,dt);rider.poser();rider.temps=t;rider.vite=J.v;rider.sangles(Math.min(dt,.05));
+  const t=ciel.U.t.value,o=.03+J.v*.0008;for(const[l,a]of[[cib.l0,t*3.1],[cib.l1,t*2.7+1]]){l.x+=Math.sin(a)*o*.7+k*.09*(1-J.carve);l.y+=Math.cos(a*.6)*o*.4+k*.05*(1-J.carve);}if(J.mode==='chute'){cib.l0.x+=Math.sin(t*13)*.30;cib.l1.x+=Math.cos(t*11)*.30;}
+  rider.viser(cib,J.mode==='air'?(J.air<.2?15:J.grab?11:8.5):9,dt);rider.pesanteur.lerp(J.mode==='sol'?vP.set(0,-1,0).applyQuaternion(qS.copy(g.quaternion).invert()):vP.set(0,-1,0),1-Math.exp(-10*dt));rider.poser();rider.temps=t;rider.vite=J.v;rider.sangles(Math.min(dt,.05));
   // neige soulevée
   souleve(dt);
   if(J.turbo&&Math.random()<.7)grain(J.x+(Math.random()-.5)*.6,J.y+.2,-J.d+.8,J.vx*.4,1.5+Math.random()*2,-J.vd*.4,.5,.8,.5,2,3);}

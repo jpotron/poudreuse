@@ -1,6 +1,6 @@
 // Personnages : le snowboardeur (corps, vêtements et plis fabriqués dans Blender, voir outils/atelier) et le loup (fabriqué par le calcul).
 import * as THREE from 'three';
-import {clamp,lerp,V,amorti,fbm,bruit,hash} from './outils.js';
+import {clamp,lerp,smooth,V,amorti,fbm,bruit,hash} from './outils.js';
 import {fondre,versModele} from './monde.js';
 
 // ---------- fabrique ----------
@@ -40,17 +40,44 @@ function geoPlanche(mo){const I=new THREE.Matrix4(),g=new THREE.BoxGeometry(1,.0
     const dos=new THREE.CylinderGeometry(.078,.094,.19,18,6,true,Math.PI*1.5-1.15,2.3);aj(dos,noir,-.055,.115,0,{r:[0,0,.10]});aj(new THREE.CylinderGeometry(.071,.087,.172,18,4,true,Math.PI*1.5-1.05,2.1),gris,-.052,.115,0,{r:[0,0,.10]});
     for(const[x,y,rx,la]of[[.078,.052,.066,.050],[-.004,.112,.074,.056]]){const q=new THREE.CylinderGeometry(rx,rx,la,18,1,true,-Math.PI/2,Math.PI);q.rotateX(Math.PI/2);q.rotateY(Math.PI/2);q.rotateX(Math.PI);aj(q,noir,x,y-.030,0,{s:[1,1.05,1.04]});for(const s of[-1,1])aj(new THREE.BoxGeometry(.034,.026,.012),alu,x,y-.022,s*(rx*1.05));}}
   return versModele(mo);}
-export function creerRider(tenue,mo){const j=mo.rider.j,q=n=>j.os[n],D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),EX=q('upperarm_l')[0],HX=q('thigh_l')[0],hz=q('thigh_l')[1],EY=q('upperarm_l')[1]-hz-.17,B1=D(q('upperarm_l'),q('lowerarm_l')),B2=D(q('lowerarm_l'),q('hand_l'))+.075,C1=D(q('thigh_l'),q('calf_l')),C2=D(q('calf_l'),q('foot_l')),yC=.034+j.cheville,PO=(B1+B2)*.955;
-  const Zp=[0,0,1],B=[[[0,hz,0],[0,hz+.17,0],Zp],[[0,hz+.17,0],[0,hz+.51,0],Zp],[[0,hz+.555,0],[0,hz+.80,0],Zp]],bras=[],av=[],cu=[],ti=[],pi=[];
-  for(const c of['l','r']){const e=q('upperarm_'+c),o=q('lowerarm_'+c),m=q('hand_'+c),l=D(o,m),k=(l+.075)/l,ge=q('calf_'+c),an=q('foot_'+c),ba=q('ball_'+c),dx=ba[0]-an[0],dz=ba[2]-an[2],n=Math.hypot(dx,dz),t=[dx/n,dz/n];bras.push([e,o,Zp]);av.push([o,[0,1,2].map(i=>o[i]+(m[i]-o[i])*k),Zp]);cu.push([q('thigh_'+c),ge,Zp]);ti.push([ge,an,Zp]);pi.push([[an[0]-t[0]*.02,an[1],an[2]-t[1]*.02],[an[0]+t[0]*.15,an[1]-.06,an[2]+t[1]*.15],[0,1,0]]);}
+export function creerRider(tenue,mo){const j=mo.rider.j,q=n=>j.os[n],D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),EX=q('upperarm_l')[0],HX=q('thigh_l')[0],hz=q('thigh_l')[1],EY=q('upperarm_l')[1]-hz-.17,B1=D(q('upperarm_l'),q('lowerarm_l')),B2=D(q('lowerarm_l'),q('hand_l')),MAIN=.085,C1=D(q('thigh_l'),q('calf_l')),C2=D(q('calf_l'),q('foot_l')),yC=.034+j.cheville,PO=(B1+B2+MAIN)*.93;
+  const Zp=[0,0,1],BA=[],NV=[],B=[[[0,hz,0],[0,hz+.17,0],Zp],[[0,hz+.17,0],[0,hz+.51,0],Zp],[[0,hz+.555,0],[0,hz+.80,0],Zp]],bras=[],av=[],cu=[],ti=[],pi=[],delt=[],vri=[],mn=[];
+  for(const c of['l','r']){const e=q('upperarm_'+c),o=q('lowerarm_'+c),m=q('hand_'+c),ea=v3(o).sub(v3(e)).normalize(),ed=v3(m).sub(v3(o)).normalize(),N=ea.clone().cross(ed).normalize().toArray(),pa=[c==='l'?-.48:.48,-.843,-.243],ge=q('calf_'+c),an=q('foot_'+c),ba=q('ball_'+c),dx=ba[0]-an[0],dz=ba[2]-an[2],n=Math.hypot(dx,dz),t=[dx/n,dz/n];bras.push([e,o,N]);av.push([o,m,N]);delt.push([e,o,Zp]);vri.push([o,m,pa]);mn.push([m,ed.multiplyScalar(.1).add(v3(m)).toArray(),pa]);BA.push(v3(o).sub(v3(e)).normalize());NV.push(v3(N));cu.push([q('thigh_'+c),ge,Zp]);ti.push([ge,an,Zp]);pi.push([[an[0]-t[0]*.02,an[1],an[2]-t[1]*.02],[an[0]+t[0]*.15,an[1]-.06,an[2]+t[1]*.15],[0,1,0]]);}
   const SG=j.segment,liens=j.ancres.map(a=>({a:v3(a),p:[0,1,2,3].map(i=>V(a[0],a[1]-SG*i,a[2])),q:[0,1,2,3].map(()=>V()),neuf:true}));
-  const sq=new Os([...B,...bras,...av,...cu,...ti,...pi,...j.ancres.flatMap(a=>[0,1,2].map(i=>[[a[0],a[1]-SG*i,a[2]],[a[0],a[1]-SG*(i+1),a[2]],Zp]))]),g=new THREE.Object3D(),planche=geoPlanche(mo),mP=new THREE.Matrix4(),col=new Float32Array(33),C=new THREE.Color();let tex=null;
+  const sq=new Os([...B,...bras,...av,...cu,...ti,...pi,...j.ancres.flatMap(a=>[0,1,2].map(i=>[[a[0],a[1]-SG*i,a[2]],[a[0],a[1]-SG*(i+1),a[2]],Zp])),...delt,...vri,...mn]),g=new THREE.Object3D(),planche=geoPlanche(mo),mP=new THREE.Matrix4(),col=new Float32Array(33),C=new THREE.Color();let tex=null;
+  // Un bras se plie comme un vrai : l'épaule accompagne le geste, le coude tombe vers le bas et l'extérieur, sa charnière plie toujours du même côté, la paume tourne avec l'avant-bras, et la main s'oriente au poignet.
+  // S : épaule ; M : point visé par la paume ; t : contact voulu (n : direction de la paume, d : direction des doigts, w : poids) ; haut, face, gauche : repère du buste
+  const qP=new THREE.Quaternion(),qB=new THREE.Quaternion(),qS=new THREE.Quaternion(),mB=new THREE.Matrix4();
+  // b devient a tourné d'une fraction t du chemin vers b (jamais plus de 80 degrés)
+  const vT=V(),penche=[new THREE.Quaternion(),new THREE.Quaternion()],tourne=(a,b,t,k)=>{const an=Math.min(a.angleTo(b),1.4)*t;vT.crossVectors(a,b);qP.identity();if(vT.lengthSq()>1e-8)qP.setFromAxisAngle(vT.normalize(),an);penche[k].slerp(qP,api.dt>0?1-Math.exp(-16*api.dt):1);return b.copy(a).applyQuaternion(penche[k]);};
+  function poserBras(i,S,M,t,haut,face,gauche,hip,cou,R){const s=i?-1:1,ext=gauche.clone().multiplyScalar(s),w=t.w,lib=1-w,B=(k,a,b,c)=>V().addScaledVector(haut,a).addScaledVector(ext,b).addScaledVector(face,c).multiplyScalar(k);
+    // une main libre ne traverse jamais le buste
+    const ax=V().subVectors(cou,hip),z=clamp(V().subVectors(M,hip).dot(ax)/ax.lengthSq(),0,1),e=V().copy(M).addScaledVector(ax,-z).sub(hip),el=e.length();if(el<.27&&el>1e-4)M.addScaledVector(e,(.27-el)/el*lib);
+    const v=V().subVectors(M,S).normalize(),lev=v.dot(haut),av=v.dot(face);S.addScaledVector(haut,.040*smooth(-.25,.85,lev)).addScaledVector(ext,-.022*smooth(.1,.9,lev)).addScaledVector(face,.030*clamp(av,-.6,1)).addScaledVector(v,.02*w);
+    const g0=R(api.pesanteur.clone()),pole=B(1,-.42,.42,-.30).addScaledVector(g0,.62),T=B(1,-.4,-.22,0).addScaledVector(g0,.5).normalize(),et=api.poignet[i],co=V(),W=V(),fd=V().subVectors(M,S).normalize(),hd=V(),N=V(),f=V(),pn=V(),pm=V(),L=V(),H=V();
+    const neuf=et.p===undefined,ka=neuf||!(api.dt>0)?1:1-Math.exp(-7.5*api.dt),e0={p:et.p??.5,f:et.f??-.1,l:et.l??0};let c={};
+    qB.setFromRotationMatrix(mB.multiplyMatrices(sq.m[1],sq.inv[1]));const qR=qB.clone().invert(),u=V(),nd=V();
+    for(let n=0;n<6;n++){const vis=n===0?fd:hd;W.copy(M).addScaledVector(vis,-MAIN);const d=V().subVectors(W,S),lo=(B1+B2)*lerp(.962,.996,w);if(d.length()>lo)W.copy(S).addScaledVector(d,lo/d.length());else if(d.length()<.20)W.copy(S).addScaledVector(d,.20/d.length());
+      genou(S,W,B1,B2,pole,co);d.subVectors(W,S).normalize();
+      // le bras ne vrille pas plus que l'épaule ne le permet : sinon le coude tourne autour de la ligne épaule-main
+      u.subVectors(co,S).normalize();qS.setFromUnitVectors(BA[i],u.clone().applyQuaternion(qR));const P=V().copy(co).sub(S);P.addScaledVector(d,-P.dot(d)).normalize();N.crossVectors(P,d).normalize();nd.copy(NV[i]).applyQuaternion(qS).applyQuaternion(qB);let vr=Math.atan2(e.crossVectors(nd,N).dot(u),nd.dot(N))*-s;const trop=vr-clamp(vr,-.45,1.15);if(n<5&&Math.abs(trop)>.01){pole.copy(P).applyAxisAngle(d,trop*s*.9);}fd.subVectors(W,co).normalize();f.crossVectors(N,fd);
+      // paume : tournée vers ce qu'elle touche, sinon vers le bas et le corps
+      pn.copy(T).addScaledVector(fd,-T.dot(fd));let a=.45;const force=smooth(.12,.5,pn.length()),angle=q=>Math.atan2(-q.dot(f),s*q.dot(N));if(force>0){a=lerp(.45,clamp(angle(pn),-1.0,1.3),force);}
+      let fl=lerp(-.10,.30,smooth(.15,.85,-fd.dot(g0))),la=0;if(w>.01){L.crossVectors(t.d,t.n);L.addScaledVector(fd,-L.dot(fd));if(L.lengthSq()>1e-4){pn.crossVectors(L.normalize(),fd);let b=angle(pn);b=b>2.2?1.35:b<-2.2?-1.2:clamp(b,-1.2,1.35);a=lerp(a,b,w);}}
+      c.p=lerp(e0.p,a,ka);pm.copy(N).multiplyScalar(s*Math.cos(c.p)).addScaledVector(f,-Math.sin(c.p));
+      if(w>.01){H.copy(t.d);fl=lerp(fl,clamp(Math.atan2(H.dot(pm),H.dot(fd)),-1.15,.95),w);}c.f=lerp(e0.f,fl,ka);hd.copy(fd).multiplyScalar(Math.cos(c.f)).addScaledVector(pm,Math.sin(c.f));pn.copy(pm).multiplyScalar(Math.cos(c.f)).addScaledVector(fd,-Math.sin(c.f));
+      L.crossVectors(pn,hd);if(w>.01)la=clamp(Math.atan2(t.d.dot(L),t.d.dot(hd)),-.42,.42)*w;c.l=lerp(e0.l,la,ka);hd.multiplyScalar(Math.cos(c.l)).addScaledVector(L,Math.sin(c.l)).normalize();}
+    Object.assign(et,c);
+    // deltoïde : il suit le bras par le plus court chemin depuis le buste, sans vriller
+    const zD=V(0,0,1).applyQuaternion(qS).applyQuaternion(qB);
+    sq.poser(3+i,S,co,N);sq.poser(5+i,co,W,N);sq.poser(19+i,S,co,zD);sq.poser(21+i,co,W,pm);sq.poser(23+i,W,V().copy(W).addScaledVector(hd,.1),pn);
+    if(api.mesure){(api.points??=[])[i]=[co.clone().sub(S),W.clone().sub(S),V().copy(hd),N.clone(),haut.clone(),face.clone()];const X=V().subVectors(W,S),g=x=>Math.round(x*100);api.mesure[i]={coude:Math.round(Math.acos(clamp(u.dot(fd),-1,1))*57.3),vrille:Math.round(Math.atan2(V().crossVectors(nd,N).dot(u),nd.dot(N))*-57.3*s),ep:[g(S.x),g(S.y),g(S.z)],m:[g(M.x),g(M.y),g(M.z)],buste:[g(X.dot(haut)),g(X.dot(ext)),g(X.dot(face))],paume:Math.round(c.p*57.3),poignet:Math.round(c.f*57.3),leve:Math.round(Math.asin(clamp(u.dot(haut),-1,1))*57.3),ecart:+V().copy(W).addScaledVector(hd,MAIN).distanceTo(M).toFixed(3)};}}
   const mA=new THREE.Matrix4(),d3=V(),e3=V();const api={g,givre:.2,mat:0,habiller(t){const f=(i,h,k=1)=>{C.setHex(h);col.set([C.r*k,C.g*k,C.b*k],i*3);};f(0,t.veste);f(1,t.bande);f(2,t.pant);f(3,0x14161a);f(4,t.casque);f(5,0x1d2026);f(6,t.botte);f(7,0x0a0a0c);f(8,t.verre);f(9,0xc58a68);f(10,t.sac??0x191c21);api.mat=t.mat||0;if(tex)mo.gl.deleteTexture(tex);tex=mo.tex(dessinPlanche(t),{aniso:1});},
     // ce que le moteur doit dessiner
     rendu(){mP.copy(sq.monde(g,mo.O));return{os:sq.ecrire(g,mo.O),col,objets:[[planche,mP]],tex,givre:api.givre,mat:api.mat,centre:V(0,.72,0).applyQuaternion(g.quaternion).add(g.position)};},
-    // état de pose (tout est amorti dans le temps). rx, ry, rz : la planche pivote sous le corps ; p0, p1 : la main tient la planche
-    p:{acc:.35,tw:.35,pen:0,av:0,regard:1,m0:V(.28,.98,-.62),m1:V(.1,1.0,.62),cambre:0,rx:0,ry:0,rz:0,p0:0,p1:0,tete:0,bas:0},qT:new THREE.Quaternion(),
-    viser(c,k,dt){const p=api.p;for(const n of['acc','tw','pen','av','regard','cambre','rx','ry','rz','p0','p1','tete','bas'])p[n]=amorti(p[n],c[n]??0,k,dt);p.m0.lerp(c.m0,1-Math.exp(-k*dt));p.m1.lerp(c.m1,1-Math.exp(-k*dt));},
+    // état de pose (tout est amorti dans le temps). l0, l1 : place des mains libres, comptée depuis l'épaule (vers le haut du buste, vers l'extérieur, vers l'avant) ; m0, m1 : point tenu ou touché. rx, ry, rz : la planche pivote sous le corps ; p0, p1 : la main tient la planche
+    p:{acc:.35,tw:.35,pen:0,av:0,regard:1,l0:V(-.14,.27,.42),l1:V(-.26,.42,.12),m0:V(.2,.9,-.6),m1:V(.2,.9,.6),cambre:0,rx:0,ry:0,rz:0,p0:0,p1:0,tete:0,bas:0,n0:V(0,-1,0),n1:V(0,-1,0),d0:V(0,0,-1),d1:V(0,0,1)},poignet:[{},{}],dt:0,pesanteur:V(0,-1,0),qT:new THREE.Quaternion(),
+    viser(c,k,dt){const p=api.p;for(const n of['acc','tw','pen','av','regard','cambre','rx','ry','rz','p0','p1','tete','bas'])p[n]=amorti(p[n],c[n]??0,n==='p0'||n==='p1'?k*.75:k,dt);p.l0.lerp(c.l0,1-Math.exp(-k*dt));p.l1.lerp(c.l1,1-Math.exp(-k*dt));for(const n of['m0','m1'])if(c[n])p[n].lerp(c[n],p[n==='m0'?'p0':'p1']<.06?1:1-Math.exp(-k*1.6*dt));for(const n of['n0','n1','d0','d1'])if(c[n])p[n].lerp(c[n],1-Math.exp(-14*dt));api.dt=dt;},
     // bouts de sangle : de petites chaînes accrochées au buste, que l'air retient quand le rider avance
     sangles(dt,air=6){sq.monde(g,e3.set(0,0,0));mA.copy(mG).multiply(sq.m[1]).multiply(sq.inv[1]);const n=Math.max(1,Math.ceil(dt*120)),h=dt/n,buste=V().setFromMatrixPosition(mW.multiplyMatrices(mG,sq.m[1])),haut=V(0,.36,0).applyMatrix4(mW);liens.forEach((l,k)=>{const a=d3.copy(l.a).applyMatrix4(mA).clone();if(l.neuf||l.q[0].distanceToSquared(a)>4){for(let i=0;i<4;i++){l.q[i].copy(a);l.q[i].y-=SG*i;l.q[i].v=V();}l.neuf=false;}
         const a0=l.q[0].clone();for(let s=1;s<=n;s++){l.q[0].lerpVectors(a0,a,s/n);for(let i=1;i<4;i++){const q=l.q[i],v=q.v,t=api.temps*(17+k*4)+i*1.9+k;v.y-=9.8*h;const f=Math.exp(-air*h);v.multiplyScalar(f);const vv=api.vite||0;v.x+=Math.sin(t)*vv*h*3.2;v.y+=Math.cos(t*1.31)*vv*h*3.6;v.z+=Math.sin(t*.83+2)*vv*h*2.6;q.old=q.old||V();q.old.copy(q);q.addScaledVector(v,h);}
@@ -63,24 +90,25 @@ export function creerRider(tenue,mo){const j=mo.rider.j,q=n=>j.os[n],D=(a,b)=>Ma
       const hh=lerp(.9,.47,p.acc),h0=V(-.05-.13*p.acc+p.pen*.05,hh,p.av*.17),pied=V(0,yC,0),hip=h0.clone().sub(pied).applyQuaternion(qD).add(pied);
       const dir=R(V(.16+.5*p.acc-p.cambre*.7,1,-.1+p.av*.55).normalize()),fa=a=>R(V(Math.cos(a),0,-Math.sin(a))),ax=a=>R(V(-Math.sin(a),0,-Math.cos(a)));
       const f0=fa(p.tw*.45),f1=fa(p.tw),a0=ax(p.tw*.45),a1=ax(p.tw),d2=dir.clone().add(R(V(.1*p.acc-.35*p.cambre,0,-.03))).normalize(),taille=V(),cou=V(),eps=[V(),V()];
-      const mains=[p.m0,p.m1].map((m,i)=>R(m.clone().sub(h0)).add(hip).lerp(m,i?p.p1:p.p0));
+      const mains=[p.m0,p.m1];
       // le buste se penche jusqu'à ce que la main atteigne vraiment la planche
-      for(let n=0;n<6;n++){taille.copy(hip).addScaledVector(dir,.17);cou.copy(taille).addScaledVector(d2,.34);let ok=true;
-        for(const i of[0,1]){eps[i].copy(taille).addScaledVector(d2,EY).addScaledVector(a1,i?-EX:EX).addScaledVector(f1,.02);const w=i?p.p1:p.p0,v=mains[i].clone().sub(eps[i]),l=v.length();if(w>.05&&l>PO){const f=(l-PO)*2.1*w;v.divideScalar(l);dir.addScaledVector(v,f*.8).normalize();d2.addScaledVector(v,f).normalize();ok=false;}}if(ok)break;}
-      sq.poser(0,hip,taille,f0);sq.poser(1,taille,cou,f1);
+      const dir0=dir.clone(),d20=d2.clone(),fo=V(),ga=V(),place=()=>{taille.copy(hip).addScaledVector(dir,.17);cou.copy(taille).addScaledVector(d2,.34);qP.setFromUnitVectors(d20,d2);fo.copy(f1).addScaledVector(d20,-f1.dot(d20)).normalize().applyQuaternion(qP);ga.crossVectors(d2,fo);for(const i of[0,1])eps[i].copy(taille).addScaledVector(d2,EY).addScaledVector(ga,i?-EX:EX).addScaledVector(fo,.02);},tient=Math.max(p.p0,p.p1);
+      if(tient>.002)for(let n=0;n<6;n++){place();const i=p.p1>p.p0?1:0,v=mains[i].clone().sub(eps[i]),l=v.length();if(l<=PO)break;const f=(l-PO)*2.1;v.divideScalar(l);dir.addScaledVector(v,f*.8).normalize();d2.addScaledVector(v,f).normalize();}
+      const pl=smooth(0,.92,tient);tourne(dir0,dir,pl,0);tourne(d20,d2,pl,1);place();// il se penche et se redresse sans à-coup
+      sq.poser(0,hip,taille,f0);sq.poser(1,taille,cou,fo);// buste : d2 vers le haut, fo vers l'avant, ga vers la gauche ; quand il se penche, il bascule sans pivoter sur lui-même
       const haut=R(V(0,.75,0)),th=cou.clone().addScaledVector(d2,.045),up=d2.clone().multiplyScalar(.4).add(haut).normalize(),t=p.tete,vx=.35,vz=-1.05*p.regard,vis=R(V(vx*Math.cos(t)+vz*Math.sin(t),-.12-p.bas,vz*Math.cos(t)-vx*Math.sin(t)));sq.poser(2,th,th.clone().addScaledVector(up,.25),vis);
       for(const i of[0,1]){const s=i?-1:1,z=i?.27:-.27,o=i?-.12:.26;
         const orteil=V(Math.cos(o),0,-Math.sin(o)),che=V(-.045,yC,z),h=hip.clone().addScaledVector(a0,s*HX),ge=V();genou(h,che,C1,C2,V(1,.15,i?.32:-.42),ge);
         sq.poser(7+i,h,ge,V(1,.3,0));sq.poser(9+i,ge,che,V(1,.2,0));sq.poser(11+i,che.clone().addScaledVector(orteil,-.02),che.clone().addScaledVector(orteil,.15).add(V(0,-.06,0)),V(0,1,0));
-        const ma=mains[i],co=V(),lib=1-(i?p.p1:p.p0);genou(eps[i],ma,B1,B2,R(V(-.55*lib+.25*(1-lib),-.75*lib,i?.35+.5*(1-lib):-.25-.5*(1-lib))),co);sq.poser(3+i,eps[i],co,f1);sq.poser(5+i,co,ma,f1);}}};
+        poserBras(i,eps[i],eps[i].clone().addScaledVector(d2,(i?p.l1:p.l0).x).addScaledVector(ga,(i?p.l1:p.l0).y*s).addScaledVector(fo,(i?p.l1:p.l0).z).lerp(mains[i],i?p.p1:p.p0),{n:p[i?'n1':'n0'],d:p[i?'d1':'d0'],w:i?p.p1:p.p0},d2,fo,ga,hip,cou,R);}}};
   api.habiller(tenue);api.poser();return api;}
 // cibles des mains pour les grabs (planche : avant = -z, orteils = +x)
 // rx > 0 : spatule vers le haut ; rz > 0 : carre des orteils vers le haut ; ry : planche tournée sous le corps
 export const GRABS={
-  indy:{nom:'Indy',m0:V(-.2,1.12,-.72),m1:V(.16,.055,.05),p1:1,acc:.98,tw:.35,rz:.42,ry:-.3,rx:.12,tete:.1,bas:.2},
-  methode:{nom:'Méthode',m0:V(-.155,.05,-.1),m1:V(.1,1.3,.72),p0:1,acc:.92,tw:-.15,cambre:.55,rz:-.95,ry:.5,rx:.1,tete:.25},
-  nose:{nom:'Nose grab',m0:V(.05,.13,-.7),m1:V(-.15,1.12,.72),p0:1,acc:.95,tw:.2,av:-.35,rx:.55,rz:.08,bas:.25},
-  tail:{nom:'Tail grab',m0:V(.0,1.18,-.74),m1:V(.05,.13,.7),p1:1,acc:.95,tw:.05,av:.35,rx:-.55,rz:.08,bas:.1}};
+  indy:{nom:'Indy',l0:V(.14,.50,.04),m1:V(.175,.075,.05),n1:V(-1,-.1,0),d1:V(-.12,-1,0),p1:1,acc:.98,tw:.35,rz:.42,ry:-.3,rx:.12,tete:.1,bas:.2},
+  methode:{nom:'Méthode',m0:V(-.172,.075,-.1),n0:V(1,-.1,0),d0:V(.12,-1,0),l1:V(.14,.48,.08),p0:1,acc:.9,tw:1.1,cambre:1.2,rz:-.8,ry:.5,rx:.1,tete:.25},
+  nose:{nom:'Nose grab',m0:V(.03,.175,-.79),n0:V(0,-.62,.78),d0:V(0,-.78,-.62),l1:V(.18,.48,.0),p0:1,acc:.95,tw:.2,av:-.35,rx:.55,rz:.08,bas:.25},
+  tail:{nom:'Tail grab',l0:V(.14,.48,.14),m1:V(.03,.175,.79),n1:V(0,-.62,-.78),d1:V(0,-.78,.62),p1:1,acc:.95,tw:.05,av:.35,rx:-.55,rz:.08,bas:.1}};
 
 // ================== LOUP ==================
 export function creerLoup(mo){
