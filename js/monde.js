@@ -1,4 +1,4 @@
-// La montagne : relief sans fin par tronçons de 120 m, sapins, rochers, chalets, tremplins et barres de slide.
+// La montagne : relief sans fin par tronçons de 120 m, sapins, rochers, chalets, tremplins et barres de slide. Une carte (cartes.js) peut la remplacer.
 // Repère : x = largeur, d = distance descendue (z = -d), y = altitude. Cap θ : avant = (sin θ, -cos θ).
 import * as THREE from 'three';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -6,14 +6,15 @@ import {clamp,lerp,smooth,V,hash,bruit,fbm,alea,NIV,LEGER} from './outils.js';
 import {OCT} from './moteur.js';
 
 export const L=120,PISTE=38;
-let graine=1,ph=[0,0,0,0],plans=[];
+let graine=1,ph=[0,0,0,0],plans=[];export const graine0=()=>graine;export let carte=null;// null : montagne sans fin
 
 // ---------- relief ----------
-export const axe=d=>{const r=smooth(0,350,d);return r*(70*Math.sin(d*.0019+ph[0])+34*Math.sin(d*.0047+ph[1]));};
+const axe0=d=>{const r=smooth(0,350,d);return r*(70*Math.sin(d*.0019+ph[0])+34*Math.sin(d*.0047+ph[1]));};
+export const axe=d=>carte?carte.axe(d):axe0(d);
 export const capAxe=d=>Math.atan((axe(d+2)-axe(d-2))/4);
 const descente=d=>.345*d+9*Math.sin(d*.012+ph[2])+1.7*Math.sin(d*.031+ph[3]);
 function chutes(x,d){const k=Math.floor(d/L);if(k<0)return 0;const p=plan(k);return p.cum+(p.chute?p.chute*smooth(0,1,(d-p.pos-4*Math.sin(x*.06+k))/7):0);}
-export function hauteur(x,d){
+export function hauteur(x,d){if(carte)return carte.hauteur(x,d);
   const u=x-axe(d),a=Math.abs(u);let y=-descente(d)-chutes(x,d);
   if(a<PISTE)y+=2.2*(a/PISTE)**2;else{const t=a-PISTE,q=Math.min(t,85);y+=2.2+.116*t+q*q*.0052+(t>85?(t-85)*.88:0);
     if(t>8)y+=(fbm(x*.013+9,d*.013,4)-.5)*Math.min(t-8,130)*.8;}
@@ -23,7 +24,8 @@ export function hauteur(x,d){
 
 // ---------- programme de la descente ----------
 const TYPES=[['bosses',3],['rails',3],['toit',2.6],['survol',2.8],['barre',1.6],['slalom',1.5],['troncs',1.6],['hameau',2]];
-export function plan(k){while(plans.length<=k){const i=plans.length,r=alea(graine*7919+i*104729),av=plans[i-1],cum=av?av.cum+av.chute:0;
+const FIXE={type:'carte',cum:0,chute:0,pos:0};
+export function plan(k){if(carte)return FIXE;while(plans.length<=k){const i=plans.length,r=alea(graine*7919+i*104729),av=plans[i-1],cum=av?av.cum+av.chute:0;
     let type=['rien','bosses','rails','toit','survol'][i];
     if(!type){let n=0;do{let t=r()*TYPES.reduce((s,q)=>s+q[1],0);for(const q of TYPES){t-=q[1];if(t<=0){type=q[0];break;}}type=type||'bosses';}while(type===av.type&&n++<8);}
     plans.push({i,type,cum,chute:type==='barre'?6+r()*5:0,pos:i*L+62});}
@@ -57,7 +59,7 @@ const rocheGeo=()=>{const g=mergeVertices((()=>{const q=new THREE.IcosahedronGeo
   g.computeVertexNormals();const n=g.attributes.normal,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const X=Math.abs(n.getX(i)),Z=Math.abs(n.getZ(i));uv[i*2]=(X>Z?p.getZ(i):p.getX(i))*1.4;uv[i*2+1]=(p.getY(i)+.3*(X>Z?p.getX(i):p.getZ(i)))*1.4;}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));return g;};
 let mo=null,indT=null;
 export function preparer(moteur){mo=moteur;mo.sapins([1,2,3].map(s=>sapinGeo(s*31,LEGER?13:15,LEGER?7:9)));fondre(rocheGeo(),new THREE.Matrix4(),M(2,[1.95,1.95,2.0],.9,1));mo.roche=versModele(mo);
-  const f=NR=>{const a=[],nc=TU.length;for(const pa of[1,2]){if(pa===2)a.deb=a.length;const w=nc*pa;for(let j=0;j<NR;j+=pa)for(let i=0;i<nc-1;i++){const o=j*nc+i;a.push(o,o+1,o+w,o+1,o+w+1,o+w);}}const q=mo.indices(Uint16Array.from(a));q.n=a.deb;q.loin=[a.length-a.deb,a.deb*2];return q;};indT={48:f(48),96:f(96)};}
+  const f=NR=>{const a=[],nc=TU0.length;for(const pa of[1,2]){if(pa===2)a.deb=a.length;const w=nc*pa;for(let j=0;j<NR;j+=pa)for(let i=0;i<nc-1;i++){const o=j*nc+i;a.push(o,o+1,o+w,o+1,o+w+1,o+w);}}const q=mo.indices(Uint16Array.from(a));q.n=a.deb;q.loin=[a.length-a.deb,a.deb*2];return q;};indT={48:f(48),96:f(96)};}
 
 const CH={Lr:11,La:13,egout:2.6,faite:2.5};
 const profilToit=s=>CH.egout+CH.faite*(1-Math.abs(2*s/CH.Lr-1));
@@ -110,8 +112,8 @@ function rail(c,x0,d0,al,Lo,genre,acces=true){const o=base('rail',x0,d0,al),hr=g
   if(acces){const q=monde2(o,-10.2,0);const p=rampeDouce(c,q.x,q.d,al,9,2.6,a-h(-1.2)+.12);p.rail=o;}
   c.rails.push(o);return o;}
 
-const GENRES=['tube','arc','casse','caisse'];
-function decor(c,k){const p=plan(k),r=alea(graine*31+k*977),D=k*L,pose=(u,s)=>({x:axe(D+s)+u,d:D+s,al:capAxe(D+s)}),choix=a=>a[r()*a.length|0],cote=r()<.5?-1:1;
+const GENRES=['tube','arc','casse','caisse'],OUTILS={L,base,poser,monde2,hauteur,axe,capAxe,tremplin,rail,chalet,fanion};
+function decor(c,k){if(carte){carte.decor(c,k,OUTILS);return FIXE;}const p=plan(k),r=alea(graine*31+k*977),D=k*L,pose=(u,s)=>({x:axe(D+s)+u,d:D+s,al:capAxe(D+s)}),choix=a=>a[r()*a.length|0],cote=r()<.5?-1:1;
   const tr=(u,s,Lo,La,Ha,m)=>{const q=pose(u,s);return tremplin(c,q.x,q.d,q.al,Lo,La,Ha,m);},ra=(u,s,Lo,g)=>{const q=pose(u,s);return rail(c,q.x,q.d,q.al,Lo,g);},ch=(u,s,rp,tour=0)=>{const q=pose(u,s);return chalet(c,q.x,q.d,q.al+tour,rp);};
   switch(p.type){
     case'bosses':tr(cote*4,24,12,9,3,matRouge);tr(-cote*15,34,8,6,1.5,matBleu);if(r()<.6)tr(cote*18,46,14,8,4.4,matJaune);break;
@@ -125,31 +127,31 @@ function decor(c,k){const p=plan(k),r=alea(graine*31+k*977),D=k*L,pose=(u,s)=>({
   return p;}
 
 // ---------- tronçons ----------
-const TU=(()=>{const t=[];for(let i=0;i<=20;i++)t.push(i*2.1);t.push(46,51,57,64,73,85,100,120,145,175,210,250);return[...t.slice(1).reverse().map(v=>-v),...t];})();
-export const troncons=new Map();export let nbT=0;const bT=new ArrayBuffer(97*TU.length*24),fT=new Float32Array(bT),sT=new Int16Array(bT);
+const TU0=(()=>{const t=[];for(let i=0;i<=20;i++)t.push(i*2.1);t.push(46,51,57,64,73,85,100,120,145,175,210,250);return[...t.slice(1).reverse().map(v=>-v),...t];})();
+export const troncons=new Map();export let nbT=0;const bT=new ArrayBuffer(97*TU0.length*24),fT=new Float32Array(bT),sT=new Int16Array(bT);
 // la création est découpée : quelques lignes de relief par image, jamais de saccade
 function* creer(k){const D=k*L,c={k,D,yr:hauteur(axe(D),D),objets:[],rails:[],arbres:[],fumees:[],chalets:[],roches:[],sapins:null,gT:null,gD:null,boite:new THREE.Box3()};
-  const p=k>=0?plan(k):{type:'rien',chute:0},NR=p.chute?96:48,nc=TU.length,pas=L/NR,yr=c.yr,H=new Float32Array((NR+3)*nc),X=new Float32Array((NR+3)*nc);
+  const p=k>=0?plan(k):{type:'rien',chute:0},NR=p.chute||carte?96:48,TU=carte?.col||TU0,TA=carte?.arcs||TU,nc=TU.length,pas=L/NR,yr=c.yr,H=new Float32Array((NR+3)*nc),X=new Float32Array((NR+3)*nc);
   for(let j=-1;j<=NR+1;j++){const d=D+j*pas,a=axe(d);for(let i=0;i<nc;i++){const q=(j+1)*nc+i;X[q]=a+TU[i];H[q]=hauteur(X[q],d);}if(j%3===0)yield;}
   const lis=[];if(k>=0){const n0=T.n;decor(c,k);yield;c.gD=versModele(mo);yield;}
   // sapins et rochers
   const r=alea(graine*13+k*7717+5e5),q=new THREE.Quaternion(),e=new THREE.Euler();
   const libre=(x,d,m)=>c.objets.every(o=>{locale(o,x,d);const Lo=o.type==='chalet'?o.Lr:o.Lo;return Math.abs(o.w)>(o.La||6)/2+m||o.s<-26||o.s>Lo+4;})&&c.rails.every(o=>{locale(o,x,d);return Math.abs(o.w)>m+1||o.s<-20||o.s>o.Lo+14;});
-  const planter=(u,d,s)=>{const x=axe(d)+u,y=hauteur(x,d);const pe=Math.hypot(hauteur(x+1,d)-y,hauteur(x,d+1)-y);if(pe>1.15||!libre(x,d,2.5))return;r();lis.push(x,y-.25,-d,s*(.9+r()*.35),r()*6.28,.92+r()*.22,.82+r()*.34,1);if(Math.abs(u)<75)c.arbres.push({x,d,r:.34*s,h:8*s,y});};
-  const NB=NIV<1?100:LEGER?130:165;for(let i=0;i<NB;i++){const s=r()<.5?-1:1,u=s*(PISTE-4+Math.pow(r(),1.5)*165),d=D+r()*L;if(fbm(u*.03+k,d*.02,2)<.36)continue;planter(u,d,.75+r()*1.05);if(i%20===19)yield;}
-  if(k>0)for(let i=0;i<(p.type==='slalom'?24:4);i++){const lim=p.type==='slalom'?27:32,u=(r()*2-1)*lim;if(p.type!=='slalom'&&Math.abs(u)<20)continue;planter(u,D+10+r()*(L-20),.55+r()*.7);}
-  for(let i=0;i<9;i++){const s=r()<.5?-1:1,u=s*(PISTE-12+r()*70),d=D+r()*L,x=axe(d)+u,y=hauteur(x,d),t=.5+r()*r()*2.4;if(k<1||!libre(x,d,3+t))continue;c.roches.push(new THREE.Matrix4().compose(V(x,y+t*.05,-d),q.setFromEuler(e.set(r()*.5,r()*6,r()*.5)).clone(),V(t*1.2,t,t)));if(Math.abs(u)<75)c.arbres.push({x,d,r:t*.75,h:t*.8,y,roc:true});}
+  const planter=(u,d,s,force)=>{const x=axe(d)+u,y=hauteur(x,d);const pe=Math.hypot(hauteur(x+1,d)-y,hauteur(x,d+1)-y);if(!force&&(pe>1.15||!libre(x,d,2.5)))return;r();lis.push(x,y-.25,-d,s*(.9+r()*.35),r()*6.28,.92+r()*.22,.82+r()*.34,1);if(Math.abs(u)<75)c.arbres.push({x,d,r:.34*s,h:8*s,y});};
+  const NB=NIV<1?100:LEGER?130:165,bordS=carte?carte.lisiere:PISTE-4;for(const[d,u,s]of carte?.sapins||[])if(Math.floor(d/L)===k)planter(u,d,s,true);for(let i=0;i<NB;i++){const s=r()<.5?-1:1,u=s*(bordS+Math.pow(r(),1.5)*(carte?.foret||165)),d=D+r()*L;if(fbm(u*.03+k,d*.02,2)<(carte?.serre||.36))continue;planter(u,d,.75+r()*1.05);if(i%20===19)yield;}
+  if(k>0&&!carte)for(let i=0;i<(p.type==='slalom'?24:4);i++){const lim=p.type==='slalom'?27:32,u=(r()*2-1)*lim;if(p.type!=='slalom'&&Math.abs(u)<20)continue;planter(u,D+10+r()*(L-20),.55+r()*.7);}
+  for(let i=0;i<9;i++){const s=r()<.5?-1:1,u=s*((carte?bordS+3:PISTE-12)+r()*70),d=D+r()*L,x=axe(d)+u,y=hauteur(x,d),t=.5+r()*r()*2.4;if(k<1||!libre(x,d,3+t))continue;c.roches.push(new THREE.Matrix4().compose(V(x,y+t*.05,-d),q.setFromEuler(e.set(r()*.5,r()*6,r()*.5)).clone(),V(t*1.2,t,t)));if(Math.abs(u)<75)c.arbres.push({x,d,r:t*.75,h:t*.8,y,roc:true});}
   c.sapins=new Float32Array(lis);yield;
   // creux plus sombres au pied des arbres, des rochers et des chalets
   const O=new Float32Array((NR+1)*nc).fill(1),creux=(x,d,ray,f)=>{const j0=Math.max(0,Math.floor((d-ray-D)/pas)),j1=Math.min(NR,Math.ceil((d+ray-D)/pas));for(let j=j0;j<=j1;j++)for(let i=0;i<nc;i++){const dx=X[(j+1)*nc+i]-x;if(Math.abs(dx)>ray)continue;const t=1-Math.hypot(dx,D+j*pas-d)/ray;if(t>0)O[j*nc+i]*=1-f*t;}};
   for(let i=0;i<lis.length;i+=8)creux(lis[i],-lis[i+2],3.4*lis[i+3],.34);for(const m of c.roches)creux(m.elements[12],-m.elements[14],3.4,.25);for(const o of c.objets)if(o.type==='chalet'){const a=monde2(o,5.5,0);creux(a.x,a.d,11,.42);}yield;
   let mi=1e9,ma=-1e9,x0=1e9,x1=-1e9;for(let j=0;j<=NR;j++)for(let i=0;i<nc;i++){const q=(j+1)*nc+i,o=j*nc+i,i0=Math.max(0,i-1),i1=Math.min(nc-1,i+1),ql=q-i+i0,qr=q-i+i1,sx=(H[qr]-H[ql])/(X[qr]-X[ql]),dd=(H[q+nc]-H[q-nc]-sx*(X[q+nc]-X[q-nc]))/(2*pas),l=32767/Math.hypot(sx,1,dd),f=o*6,z=o*12;
-    fT[f]=X[q];fT[f+1]=H[q]-yr;fT[f+2]=-j*pas;sT[z+6]=-sx*l;sT[z+7]=l;sT[z+8]=dd*l;sT[z+9]=O[o]*32767;fT[f+5]=TU[i];mi=Math.min(mi,H[q]);ma=Math.max(ma,H[q]);x0=Math.min(x0,X[q]);x1=Math.max(x1,X[q]);}
-  c.boite.min.set(x0,mi-2,-D-L);c.boite.max.set(x1,ma+18,-D);c.gT=mo.terrain(new Uint8Array(bT,0,(NR+1)*nc*24),indT[NR]);troncons.set(k,c);nbT++;return c;}
+    fT[f]=X[q];fT[f+1]=H[q]-yr;fT[f+2]=-j*pas;sT[z+6]=-sx*l;sT[z+7]=l;sT[z+8]=dd*l;sT[z+9]=O[o]*32767;fT[f+5]=TA[i];mi=Math.min(mi,H[q]);ma=Math.max(ma,H[q]);x0=Math.min(x0,X[q]);x1=Math.max(x1,X[q]);}
+  c.boite.min.set(x0,mi-2,-D-L);c.boite.max.set(x1,ma+18,-D);c.genre=carte?carte.pipe?1:2:0;c.gT=mo.terrain(new Uint8Array(bT,0,(NR+1)*nc*24),indT[NR]);troncons.set(k,c);nbT++;return c;}
 function retirer(c){mo.oter(c.gT);mo.oter(c.gD);troncons.delete(c.k);}
 
 export const NAV=NIV<1?6:7;let chantier=null;
-export function nouvelleMontagne(g){graine=g;plans=[];T.n=T.ni=0;chantier=null;const r=alea(g);ph=[r()*6.28,r()*6.28,r()*6.28,r()*6.28];for(const c of[...troncons.values()])retirer(c);nbT++;}
+export function nouvelleMontagne(g,c=null){carte=c;graine=g;plans=[];T.n=T.ni=0;chantier=null;const r=alea(g);ph=[r()*6.28,r()*6.28,r()*6.28,r()*6.28];for(const c of[...troncons.values()])retirer(c);nbT++;}
 export function majMonde(d,tout){const k=Math.floor(d/L);for(const c of[...troncons.values()])if(c.k<k-2||c.k>k+NAV+1)retirer(c);
   const t0=performance.now();for(;;){if(!chantier){let i=k-2;while(i<=k+NAV&&troncons.has(i))i++;if(i>k+NAV)break;chantier=creer(i);chantier.k=i;}
     const pres=chantier.k<=k+1;while(!chantier.next().done)if(!tout&&!pres&&performance.now()-t0>1.6)return;chantier=null;if(!tout&&performance.now()-t0>1.6)return;}}

@@ -37,21 +37,22 @@ vec4 reliefNeige(vec3 P){vec4 a=texture(uNeige,P.xz*.1667),b=texture(uNeige,P.zx
 const vec3 BLANC=vec3(.895,.925,.965);
 `;
 export const TERRAIN_V=`layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in float aU;uniform mat4 uVP;uniform vec3 uDec;out vec3 vP,vN;out float vU,vA;void main(){vP=aP+uDec;vN=aN.xyz;vA=aN.w;vU=aU;gl_Position=uVP*vec4(vP,1.);}`;
-export const TERRAIN_F=COM+OMBRES+NEIGE+`in vec3 vP,vN;in float vU,vA;uniform sampler2DArray uAlb,uNor;uniform sampler2D uBruit;out vec4 s;
-void main(){vec3 D=vP-uCam;float d=length(D);vec3 V=D/d,Ng=normalize(vN);vec4 r=reliefNeige(vP);vec2 n=r.xy;
+export const TERRAIN_F=COM+OMBRES+NEIGE+`in vec3 vP,vN;in float vU,vA;uniform sampler2DArray uAlb,uNor;uniform sampler2D uBruit;uniform float uPi;out vec4 s;
+// uPi : 1 half-pipe, la neige suit la longueur d'arc et les murs raides ne montrent jamais la roche ; 2 piste de course, pas de roche sur la piste ni ses bords
+void main(){vec3 D=vP-uCam;float d=length(D);vec3 V=D/d,Ng=normalize(vN),Q=vP;bool mur=uPi>.5&&uPi<1.5&&abs(vU)<19.,damee=mur||uPi>1.5&&abs(vU)<25.;if(mur)Q.x=vU;vec4 r=reliefNeige(Q);vec2 n=r.xy;
 #ifdef BEAU
- vec2 mi=vec2(0.);if(d<22.){vec4 q=texture(uNeige,vP.xz*.93);float k=smoothstep(22.,4.,d);mi=(q.xy-.5)*1.35*k;r.z=mix(r.z,q.z,.40*k);if(d<9.){q=texture(uNeige,vP.zx*2.9+.37);k=smoothstep(9.,2.,d);mi+=(q.yx-.5)*1.75*k;r.z=mix(r.z,q.z,.35*k);}n+=mi;}
+ vec2 mi=vec2(0.);if(d<22.){vec4 q=texture(uNeige,Q.xz*.93);float k=smoothstep(22.,4.,d);mi=(q.xy-.5)*1.35*k;r.z=mix(r.z,q.z,.40*k);if(d<9.){q=texture(uNeige,Q.zx*2.9+.37);k=smoothstep(9.,2.,d);mi+=(q.yx-.5)*1.75*k;r.z=mix(r.z,q.z,.35*k);}n+=mi;}
 #endif
  float dam=smoothstep(14.8,11.5,abs(vU+(r.z-.5)*3.));
  if(dam>0.){vec4 p=texture(uPiste,vec2(vU/32.+.5,vP.z/64.));n=mix(n,(p.xy-.5)*1.45+n*.42,dam);r.z=mix(r.z,p.z,dam*.6);}
- vec3 N=normalize(Ng+vec3(n.x,0.,n.y)),alb=BLANC*mix(.90,1.03,r.z);float so=ombreL(vP,Ng,gl_FragCoord.xy,1.);
- float ro=0.;vec3 c;float px=length(fwidth(vP));if(Ng.y<.88){float lo=log2(px*105.);vec2 u=(abs(Ng.x)>abs(Ng.z)?vP.zy:vP.xy)*.13;vec3 g=textureLod(uNor,vec3(u*.115+.2,2.),lo-3.1).xyz-.5,m=textureLod(uNor,vec3(u,2.),lo).xyz-.5,q=textureLod(uNor,vec3(u.yx*.37,2.),lo-1.4).xyz-.5;vec3 e=abs(Ng.x)>abs(Ng.z)?vec3(0.,1.,1.):vec3(1.,1.,0.);
+ vec3 N=mur?normalize(Ng+normalize(vec3(Ng.y,-Ng.x,0.))*n.x+vec3(0.,0.,n.y)):normalize(Ng+vec3(n.x,0.,n.y)),alb=BLANC*mix(.90,1.03,r.z);float so=ombreL(vP,Ng,gl_FragCoord.xy,1.);
+ float ro=0.;vec3 c;float px=length(fwidth(vP));if(!damee&&Ng.y<.88){float lo=log2(px*105.);vec2 u=(abs(Ng.x)>abs(Ng.z)?vP.zy:vP.xy)*.13;vec3 g=textureLod(uNor,vec3(u*.115+.2,2.),lo-3.1).xyz-.5,m=textureLod(uNor,vec3(u,2.),lo).xyz-.5,q=textureLod(uNor,vec3(u.yx*.37,2.),lo-1.4).xyz-.5;vec3 e=abs(Ng.x)>abs(Ng.z)?vec3(0.,1.,1.):vec3(1.,1.,0.);
   vec3 Nm=normalize(Ng+e*(g.xyx*3.2+q.xyx*1.5)),Nr=normalize(Nm+e*m.xyx*1.1);float m1=textureLod(uBruit,vP.xz*.0061+vP.y*.004,0.).r;ro=smoothstep(.70,.60,Nm.y*.55+Ng.y*.45+m.y*.34+(m1-.5)*.42+(r.z-.5)*.10);
   if(ro>.01){vec3 t=textureLod(uAlb,vec3(u,2.),lo).rgb,t2=textureLod(uAlb,vec3(u.yx*.17+.3,2.),lo-2.5).rgb;t*=(.45+4.2*dot(t2,vec3(.33)))*vec3(.72,.75,.86);N=normalize(mix(N,Nr,ro));alb=mix(alb,t,ro);}else N=normalize(mix(N,Nm,.35));}
  c=eclaireNeige(alb,N,vP,V,ro>.5?999.:d,so,vA*mix(.80+.26*r.z,.34+1.06*r.z,smoothstep(14.,2.,d)),dam);s=sortie(air(c,V,d));}`;
 // sillon laissé par la planche : bords relevés, fond lisse, éclairé comme la neige
-export const TRACE_V=`layout(location=0)in vec3 aP;layout(location=1)in vec4 aC;uniform mat4 uVP;uniform vec3 uDec;out vec3 vP;out vec4 vC;void main(){vP=aP+uDec;vC=aC;gl_Position=uVP*vec4(vP,1.);gl_Position.z-=.0052*gl_Position.w/(1.+gl_Position.w*.15);}`;
-export const TRACE_F=COM+OMBRES+NEIGE+`in vec3 vP;in vec4 vC;uniform vec3 uN;out vec4 s;
+export const TRACE_V=`layout(location=0)in vec3 aP;layout(location=1)in vec4 aC;layout(location=2)in vec3 aN;uniform mat4 uVP;uniform vec3 uDec;out vec3 vP,uN;out vec4 vC;void main(){vP=aP+uDec;vC=aC;uN=aN;gl_Position=uVP*vec4(vP,1.);gl_Position.z-=.0052*gl_Position.w/(1.+gl_Position.w*.15);}`;
+export const TRACE_F=COM+OMBRES+NEIGE+`in vec3 vP,uN;in vec4 vC;out vec4 s;
 void main(){vec3 D=vP-uCam;float d=length(D);vec3 V=D/d;float v=vC.x,a=abs(v);vec4 r=reliefNeige(vP*3.);float e=(r.z-.5)*.16;a+=e*a;
  float p=smoothstep(.52,.60,a)*smoothstep(.76,.66,a)*1.15-smoothstep(.72,.80,a)*smoothstep(1.,.86,a)*.8;vec3 N=normalize(uN-vec3(vC.y,0.,vC.z)*sign(v)*p+vec3(r.x,0.,r.y)*.35);
  float fond=smoothstep(.70,.55,a),so=ombreL(vP,uN,gl_FragCoord.xy,1.);vec3 c=eclaireNeige(BLANC*mix(1.,.93,fond),N,vP,V,999.,so*mix(1.,.80,fond*step(.02,uSolC.r)),mix(1.,.78,fond),fond);
@@ -79,7 +80,7 @@ export const RIEN_F=`void main(){}`;
 const OS=(n)=>`uniform vec4 uOs[${n*3}];void os(vec4 J,vec4 W,vec3 p,vec3 n,out vec3 q,out vec3 m,vec3 t,out vec3 u){vec4 a=vec4(0),b=a,c=a;for(int i=0;i<4;i++){int j=int(J[i]+.5)*3;float w=W[i];a+=uOs[j]*w;b+=uOs[j+1]*w;c+=uOs[j+2]*w;}vec4 h=vec4(p,1.);q=vec3(dot(a,h),dot(b,h),dot(c,h));m=vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n));u=vec3(dot(a.xyz,t),dot(b.xyz,t),dot(c.xyz,t));}`;
 export const CORPS_V=`layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in vec4 aT;layout(location=3)in vec2 aUV;layout(location=4)in vec4 aJ;layout(location=5)in vec4 aW;${AVANCE}uniform vec3 uCam;uniform mat4 uVP;${OS(25)}out vec3 vP,vN,vR;out vec4 vT;out vec2 vUV;flat out int vK;
 void main(){vec3 q,m,t;os(aJ,aW,aP,aN.xyz,q,m,aT.xyz,t);vP=q;vN=m;vT=vec4(t,aT.w);vUV=aUV;vR=aP;vK=int(floor(aN.w*127.+.5));gl_Position=avance(uVP,q,uCam,.12);}`;
-export const CORPS_F=COM+OMBRES+OMBRE1+MOBILE+`in vec3 vP,vN,vR;in vec4 vT;in vec2 vUV;flat in int vK;uniform sampler2D uRN,uRM;uniform vec3 uCol[11];uniform float uGivre,uMate;out vec4 s;
+export const CORPS_F=COM+OMBRES+OMBRE1+MOBILE+`in vec3 vP,vN,vR;in vec4 vT;in vec2 vUV;flat in int vK;uniform sampler2D uRN,uRM;uniform vec3 uCol[11];uniform float uGivre,uMate,uMob;out vec4 s;
 float h1(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float br(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){vec3 D=vP-uCam;float d=length(D);vec3 V=D/d,Ng=normalize(vN),T1=normalize(vT.xyz-Ng*dot(Ng,vT.xyz)),B1=cross(Ng,T1)*sign(vT.w);vec4 a=texture(uRN,vUV),m=texture(uRM,vUV);vec2 n=a.xy*2.-1.;
@@ -87,7 +88,7 @@ void main(){vec3 D=vP-uCam;float d=length(D);vec3 V=D/d,Ng=normalize(vN),T1=norm
  bool verre=vK==7;if(verre){N=Ng;ao=1.;}float ro=verre?.07:vK==4?mix(.32,.50,uMate):vK==6?.55:vK==10?.62:.72;
  // neige restée collée : paquets sur les bottes et le bas du pantalon, grains partout ailleurs
  if(!verre&&uGivre>.01){float bas=vK==6?1.:vK==2?.10+.95*smoothstep(.46,.15,vR.y):vK==5?.52:vK==10?.40:vK==9?0.:.22,g=br(vR*34.)*.62+br(vR*88.+7.)*.38+(N.y-.2)*.10,q=smoothstep(1.02-bas*uGivre*.72,1.10-bas*uGivre*.72,g);float am=smoothstep(.40,.75,br(vR*13.+3.))*uGivre;for(int k=0;k<3;k++){vec3 e=(vR+float(k)*.37)*(k==0?120.:k==1?215.:360.),i=floor(e),o=vec3(h1(i+1.),h1(i+2.),h1(i+5.));float r=h1(i+3.);q=max(q,step(1.-(.02+.11*am)*(bas+.35),r)*smoothstep(.34*o.x+.08,.20*o.x,length(fract(e)-.32-.36*o)));}alb=mix(alb,vec3(.90,.93,.97),q);ro=mix(ro,.9,q);ao=mix(ao,1.,q*.6);N=normalize(mix(N,Ng+(vec3(br(vR*120.),br(vR*120.+31.),br(vR*120.+67.))-.5)*.9,q*.8));}
- float nl=dot(N,uSol),nv=max(-dot(N,V),0.),om=ombre1(vP+uSol*.6),so=min(om,mobile(vP+Ng*.014))*smoothstep(-.02,.12,dot(Ng,uSol));
+ float nl=dot(N,uSol),nv=max(-dot(N,V),0.),om=ombre1(vP+uSol*.6),so=min(om,uMob>.5?mobile(vP+Ng*.014):1.)*smoothstep(-.02,.12,dot(Ng,uSol));
  vec3 am=(ambi(N)+(uSolC*.52*mix(.25,1.,om)+uCielM*.55)*(.55-.45*N.y)*.60)*ao,c=alb*(uSolC*so*(max(nl,0.)*.82+max((nl+.35)/1.35,0.)*.18)*mix(.55,1.,ao)+am);vec3 R=reflect(V,N);
  if(verre||vK==4){vec3 e=R.y>-.4?pano(R):uCielM*.8+uSolC*.4;float f=verre?mix(.34,.80,uMate)+mix(.60,.20,uMate)*pow(1.-nv,4.):(.04+.9*pow(1.-nv,5.))*(1.-.72*uMate);c=c*(verre?.35:1.)+e*(verre?mix(vec3(1.),uCol[8]*1.25+.03,.90*nv+.08):vec3(1.))*f*ao;c+=uSolC*so*max(nl,0.)*min(eclat(N,V,uSol,ro,vec3(verre?.09:.05)),vec3(40.));}
  else{float f=pow(1.-nv,3.);c+=(alb*.7+.05)*(uCielM*1.1+uSolC*(.35+.65*so)*.55*max(dot(V,uSol),0.))*f*ao*.9;c+=uSolC*so*max(nl,0.)*min(eclat(N,V,uSol,ro,vec3(.04)),vec3(4.))*(vK==2||vK==0?1.:.6)+ambi(R)*refletAmb(vec3(.035),ro,max(nv,.02))*ao*.6;}
@@ -150,15 +151,17 @@ void main(){vec3 V=normalize(vD);vec2 u=uvP(V);vec3 c=pano(V);float z=max(dot(V,
 export const AURORE_F=`in vec2 vUV;uniform sampler2D uBruit;uniform float uTemps;out vec4 s;
 void main(){vec2 p=(vUV-.5)/.36;vec3 a=vec3(0.);for(int i=0;i<18;i++){float f=float(i)/18.;vec2 q=p*(1.+f*.50);float n=texture(uBruit,q*.105+vec2(uTemps*.0011,uTemps*.0018)).r*.72+texture(uBruit,q*.31-uTemps*.002).g*.28,b=pow(max(1.-abs(2.*n-1.),0.),15.);b*=.55+.45*sin(q.x*8.+n*20.+uTemps*.6);a+=b*exp(-f*2.3)*mix(vec3(.07,.80,.38),vec3(.42,.14,.80),f);}s=vec4(a*.085*smoothstep(1.42,.95,length(p)),1.);}`;
 // neige en l'air : bouffées éclairées et grains
-export const PART_V=COM+OMBRES+OMBRE1+`layout(location=0)in vec4 a0;layout(location=1)in vec4 a1;uniform mat4 uVP;uniform vec3 uDr,uHa,uDec;out vec2 vUV,vQ;out vec3 vP;out vec4 vK;flat out vec2 vG;flat out float vO;
-void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float c=cos(a1.x),s=sin(a1.x);vec2 r=vec2(q.x*c-q.y*s,q.x*s+q.y*c);vP=a0.xyz+uDec+(uDr*r.x+uHa*r.y)*a0.w;vQ=r;float f=floor(a1.y);vG=vec2(step(3.5,f),fract(a1.y));f=mod(f,4.);vUV=(vec2(mod(f,2.),floor(f*.5))+vec2(q.x*.5+.5,.5-q.y*.5))*.5;vK=vec4(c,s,a1.z,a1.w);vec3 C=a0.xyz+uDec;vO=max(ombre1(C+uSol*.4),smoothstep(6.,24.,C.y-uCam.y));gl_Position=uVP*vec4(vP,1.);}`;
+export const PART_V=COM+OMBRES+OMBRE1+`layout(location=0)in vec4 a0;layout(location=1)in vec4 a1;uniform mat4 uVP;uniform vec3 uDr,uHa,uDec;uniform float uRec;out vec2 vUV,vQ;out vec3 vP;out vec4 vK;flat out vec2 vG;flat out float vO;
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float c=cos(a1.x),s=sin(a1.x);vec2 r=vec2(q.x*c-q.y*s,q.x*s+q.y*c);vP=a0.xyz+uDec+(uDr*r.x+uHa*r.y)*a0.w;vQ=r;float f=floor(a1.y);vG=vec2(step(3.5,f),fract(a1.y));f=mod(f,4.);vUV=(vec2(mod(f,2.),floor(f*.5))+vec2(q.x*.5+.5,.5-q.y*.5))*.5;vK=vec4(c,s,a1.z,a1.w);vec3 C=a0.xyz+uDec;vO=max(ombre1(C+uSol*.4),smoothstep(6.,24.,C.y-uCam.y));gl_Position=uVP*vec4(vP,1.);
+ // uRec : à l'accueil, la poudre passe derrière la planche au lieu de la couper net
+ if(uRec>0.){float k=uRec*smoothstep(2.6,1.3,length(a0.xyz));vec4 b=uVP*vec4(vP+normalize(vP-uCam)*k,1.);gl_Position.z=b.z/b.w*gl_Position.w;}}`;
 export const PART_F=COM+`in vec2 vUV,vQ;in vec3 vP;in vec4 vK;flat in vec2 vG;flat in float vO;uniform sampler2D uT,uG;uniform vec3 uDr,uHa;uniform vec2 uPres;out vec4 s;
 void main(){vec4 t=texture(uT,vUV);if(vG.x>.5){t=texture(uG,vUV);t.xy=mix(vec2(.5),t.xy,smoothstep(0.,.3,t.a));t.z=mix(.6,t.z,t.a);t.a=smoothstep(vG.y*.62,vG.y*.62+.42,t.a);}vec3 D=vP-uCam;float d=length(D),a=t.a*vK.z*smoothstep(uPres.x,uPres.y,d);if(a<.004)discard;vec3 V=D/d;vec2 n=(t.xy-.5)*1.9;n=vec2(n.x*vK.x-n.y*vK.y,n.x*vK.y+n.y*vK.x);
  vec3 N=normalize(uDr*n.x+uHa*n.y-V*.75);float w=max((dot(N,uSol)+.45)/1.45,0.),cr=.55+.55*t.z,z=max(dot(V,uSol),0.);vec3 S=uSolC*vO,c=vec3(.93,.95,.98)*(S*(mix(w,1.,.42)*mix(1.,cr,.55)*.95+z*z*z*(1.-a)*1.3)+ambi(vec3(0.,1.,0.))*mix(1.,cr,.35));if(vG.x>.5){float o=mix(.16,1.,smoothstep(.0,.85,w))*mix(.55,1.20,t.z)*mix(1.,.40,smoothstep(-.15,.75,dot(V,uSol))*t.a);c=vec3(.93,.95,.98)*(S*(o*.80+z*z*z*(1.-a)*1.0)+ambi(vec3(0.,1.,0.))*mix(.70,1.05,t.z));}c=mix(c,vec3(.30,.30,.32)*(S*w+uCielM),vK.w);s=vec4(plie(air(c,V,d))*a,a);}`;
-// ombre de la gerbe sur la neige : chaque bouffée est projetée au sol dans la direction du soleil. uN, uSolP : plan de la neige sous le rider
+// ombre de la gerbe sur la neige : chaque bouffée est projetée au sol dans la direction du soleil, sauf tout près de la planche, qui s'enfonce sous ce plan. uN, uSolP : plan de la neige sous le rider
 export const VOILE_V=COM+OMBRES+OMBRE1+`layout(location=0)in vec4 a0;layout(location=1)in vec4 a1;uniform mat4 uVP;uniform vec3 uDec,uN;out vec2 vUV;flat out vec2 vG;
 void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 C=a0.xyz,X=normalize(cross(vec3(0.,0.,1.),uN)),Z=cross(uN,X);float h=dot(C,uN),t=max(dot(uSol,uN),.22);C+=-uSol*(h/t)+uN*.03;vec3 L=uSol-uN*dot(uSol,uN);float l=length(L);L=l>.01?L/l:X;vec3 P=C+uDec+(L*q.x/max(t,.45)+cross(uN,L)*q.y)*a0.w*1.1;
- float f=floor(a1.y);vG=vec2(fract(a1.y),a1.z*(1.-a1.w)*step(3.5,f)*smoothstep(3.2,.6,h)*smoothstep(-.4,0.,h)*ombre1(P+uN*.3));f=mod(f,4.);vUV=(vec2(mod(f,2.),floor(f*.5))+q*.5+.5)*.5;gl_Position=uVP*vec4(P,1.);gl_Position.z-=.0040*gl_Position.w/(1.+gl_Position.w*.15);if(vG.y<.01)gl_Position=vec4(2.,2.,2.,1.);}`;
+ float f=floor(a1.y);vG=vec2(fract(a1.y),a1.z*(1.-a1.w)*step(3.5,f)*smoothstep(3.2,.6,h)*smoothstep(-.4,0.,h)*smoothstep(.95,1.75,length(C)-a0.w*.6)*ombre1(P+uN*.3));f=mod(f,4.);vUV=(vec2(mod(f,2.),floor(f*.5))+q*.5+.5)*.5;gl_Position=uVP*vec4(P,1.);gl_Position.z-=.0040*gl_Position.w/(1.+gl_Position.w*.15);if(vG.y<.01)gl_Position=vec4(2.,2.,2.,1.);}`;
 export const VOILE_F=COM+`in vec2 vUV;flat in vec2 vG;uniform sampler2D uG;uniform vec3 uN;out vec4 s;void main(){float a=smoothstep(vG.x*.6,vG.x*.6+.55,textureLod(uG,vUV,3.5).a)*vG.y*.42;if(a<.004)discard;s=vec4(plie(vec3(.90,.925,.965)*(ambi(uN)+uSolC*vec3(.05,.065,.09)))*a,a);}`;
 // mottes et grains de neige qui volent : petits cailloux de neige éclairés, étirés par la vitesse. uPose : temps de pose (s), taille d'un point (par mètre)
 export const MOTTE_V=COM+OMBRES+OMBRE1+`layout(location=0)in vec4 a0;layout(location=1)in vec4 a1;uniform mat4 uVP;uniform vec3 uDr,uHa,uDec;uniform vec2 uPose;out vec2 vQ;out vec3 vP;flat out vec4 vS;

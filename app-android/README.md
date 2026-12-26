@@ -5,7 +5,7 @@ Le jeu se met à jour tout seul : il suffit de pousser le dépôt. On ne refabri
 
 - Compte Expo : `potronjm`, projet `@potronjm/poudreuse`. La clé de signature est gardée par Expo.
 - Touche retour : en jeu, elle met en pause ; en pause, elle reprend ; dans le menu, elle quitte l'application.
-- Icônes : `node outils/icone.js app` (depuis la racine du dépôt).
+- Icônes : photos prises dans le jeu par `outils/logo.js`, puis `python3 outils/logo.py serree.png moyenne.png large.png`.
 
 ## Fabriquer l'APK
 

@@ -1,0 +1,5 @@
+// Prend la photo du logo dans le jeu lui-même : const l=await import('./outils/logo.js');l.photo({...}) rend l'image (fenêtre carrée, ?qualite=ultra)
+await import('./vue.js');const j=window.__jeu,{J}=j;window.__essai=true;
+// a : angle autour du rider, r : distance, h : hauteur, y : point visé, cote : décalage, roulis, fov
+export function photo(o={}){const q={a:.44,r:2.7,h:.22,y:.52,cote:.02,roulis:.16,fov:42,graine:3,t:1,...o};if(!photo.pret||o.neuf){let g=q.graine;const r0=Math.random;Math.random=()=>(g=(g*16807)%2147483647)/2147483647;j.reg.temps=q.temps||'soleil';j.menu();for(let i=0;i<q.t*60;i++)j.simuler(1/60);Math.random=r0;photo.pret=true;}
+  const c=j.cam,V=c.position.clone().constructor,x=J.x+Math.sin(q.a)*q.r,z=-J.d+Math.cos(q.a)*q.r;c.position.set(x,J.y+q.h,z);c.aspect=innerWidth/innerHeight;const l=new V(J.x,J.y+q.y,-J.d),s=new V().subVectors(l,c.position).normalize().cross(new V(0,1,0)).normalize();c.up.set(0,1,0).addScaledVector(s,-q.roulis);c.lookAt(l.addScaledVector(s,q.cote));c.fov=q.fov;c.updateProjectionMatrix();for(let i=0;i<3;i++){j.mo.saut=true;j.dessiner();}return j.mo.cv.toDataURL('image/png').length;}

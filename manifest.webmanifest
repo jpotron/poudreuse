@@ -1,7 +1,7 @@
 {
   "name": "Poudreuse",
   "short_name": "Poudreuse",
-  "description": "Descente en snowboard sur une montagne sans fin : chalets, barres, figures, loup et avalanche.",
+  "description": "Snowboard en 3D : montagne sans fin, deux courses contre cinq concurrents et un half-pipe.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

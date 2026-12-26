@@ -27,6 +27,10 @@ export const sons={
   barre(){if(C){for(const f of[1860,2790,4310])note(f,f*.98,.35,.07,'triangle');souffle('highpass',3000,2500,.08,.4);}},
   chute(){if(C){note(110,28,.5,.9);souffle('lowpass',1400,140,.8,1.2);}},
   figure(n){if(C)[0,4,7,12,16].slice(0,3+Math.min(2,n)).forEach((k,i)=>note(hz(72+k+Math.min(n,5)),hz(72+k+Math.min(n,5)),.42,.11,'triangle',C.currentTime+i*.065));},
+  bip(d){if(C){note(d?1040:520,d?1040:520,d?.55:.16,.16,'square');if(d)note(1560,1560,.5,.05,'triangle');}},
+  porte(){if(C){note(1320,1760,.10,.07,'triangle');}},
+  double(){if(C)[0,7].forEach((k,i)=>note(hz(76+k),hz(76+k),.22,.07,'triangle',C.currentTime+i*.07));},
+  arrivee(p){if(!C)return;const n=p===1?[0,4,7,12,7,12,16]:p<4?[0,4,7,12]:[0,3,7];n.forEach((k,i)=>{note(hz(67+k),hz(67+k),.5,.13,'triangle',C.currentTime+i*.12);note(hz(55+k),hz(55+k),.5,.07,'sawtooth',C.currentTime+i*.12);});souffle('bandpass',900,1500,2.2,.5,.4);},
   rase(){if(C)souffle('bandpass',2600,500,.28,.7,1.4);},
   loup(){if(!C)return;const t=C.currentTime,g=C.createGain(),F=C.createBiquadFilter();F.type='bandpass';F.frequency.value=620;F.Q.value=1.1;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.42,t+.5);g.gain.setValueAtTime(.42,t+1.7);g.gain.exponentialRampToValueAtTime(.001,t+3.1);F.connect(g).connect(G);
     const d=C.createDelay(1),r=C.createGain();d.delayTime.value=.37;r.gain.value=.38;g.connect(d).connect(r).connect(d);r.connect(G);setTimeout(()=>{try{r.disconnect();d.disconnect();}catch(e){}},8000);
