@@ -127,7 +127,9 @@ function grandVirage(dt,frein){const s=Math.sign(J.virage),ok=Math.abs(C.x)>.72&
   if(ok){J.cote=s;J.tCarve+=dt;J.tHors=0;}else if(J.cote&&(J.tHors+=dt)>.22)finVirage();J.tLies-=dt;if(J.tLies<0)J.lies=0;}
 function finVirage(){if(J!==MOI){J.tCarve=J.cote=J.tHors=0;return;}const t=J.tCarve;J.tCarve=0;J.cote=0;J.tHors=0;if(t<.55)return;J.lies=J.tLies>0?Math.min(8,J.lies+1):1;J.tLies=2.2;if(!J.stats.virages++)ecrire('virage',1);const p=Math.round((40+Math.min(t,2.2)*55)*(1+.35*(J.lies-1))/10)*10;bonus(J.lies>1?`Grands virages ×${J.lies}`:'Main dans la neige',p);}
 function relacheVirage(dt){J.carve=amorti(J.carve,0,9,dt);if(J.cote)finVirage();}
-function pasSol(dt){if(J===MOI&&K.tr>0&&J.th-W.capAxe(J.d)>.22)C.x=-1;J.virage=amorti(J.virage,C.x,7,dt);const frein=C.y<-.3,tuck=C.y>.3,al=W.capAxe(J.d);grandVirage(dt,frein);
+// en course, le joueur fonce tout seul dès qu'il ne freine pas : « avant » ne sert plus qu'au salto, en l'air
+const fonce=()=>C.y>.3||J===MOI&&!!course&&course.phase!=='grille'&&!J.arret&&C.y>=-.3;
+function pasSol(dt){if(J===MOI&&K.tr>0&&J.th-W.capAxe(J.d)>.22)C.x=-1;J.virage=amorti(J.virage,C.x,7,dt);const frein=C.y<-.3,tuck=fonce(),al=W.capAxe(J.d);grandVirage(dt,frein);
   J.th+=J.virage*(frein?2.3:1.95)/(1+J.v*.034)*dt;const lat=W.pente(J.o,J.x,J.d,Math.cos(J.th),-Math.sin(J.th));J.th-=lat*G*.42/Math.max(J.v,7)*dt;if(Math.abs(C.x)<.1)J.th+=clamp(al-J.th,-1,1)*.55*dt;J.th=clamp(J.th,al-1.35,al+1.35);
   const sx=Math.sin(J.th),cd=Math.cos(J.th),g=W.pente(J.o,J.x,J.d,sx,cd),c=1/Math.sqrt(1+g*g);let a=-G*g*c-(tuck?.0027:.0042)*(W.carte?1.75:1)*J.v*J.v-.55-Math.abs(J.virage)*J.v*lerp(.055,.034,J.carve);if(J.v<7&&!J.arret)a+=2.5;if(frein)a-=J.v>3||J.arret?9:0;a+=J.aide;
   // hors de la piste de course, la poudre profonde freine fort
@@ -287,7 +289,7 @@ function placer(dt){const sx=Math.sin(J.th),cz=-Math.cos(J.th);
   const g=rider.g;g.quaternion.copy(J.q);const piv=J.mode==='air'||J.mode==='chute'?1:0;J.piv=amorti(J.piv||0,piv,10,dt);mY.set(0,hc,0).applyQuaternion(J.q);g.position.set(J.x,J.y,-J.d).addScaledVector(J.n,hc*J.piv+.02+(1-J.piv)*Math.abs(Math.sin(J.pen))*.105).addScaledVector(mY,-J.piv);// en l'air, ce sont les genoux qui remontent la planche vers le corps
   if(J.mode==='air')J.leve=amorti(J.leve||0,1,8,dt);else J.leve=amorti(J.leve||0,0,14,dt);const le=(.86-lerp(.9,.47,p.acc))*.85*J.leve;if(J.pipe)g.position.addScaledVector(J.n,le);else g.position.y+=le;
   if(J.mode==='chute')g.position.addScaledVector(J.pipe?J.n:AY,.25);
-  let c;if(J.mode==='chute')c=POS.chute;else if(J.mode==='air')c=poseAir();else if(J.mode==='rail')c=C.saut?POS.charge:POS.rail;else c=C.saut?POS.charge:J.arret&&J.v<3?POS.repos:C.y>.3||J.turbo?POS.tuck:POS.ride;
+  let c;if(J.mode==='chute')c=POS.chute;else if(J.mode==='air')c=poseAir();else if(J.mode==='rail')c=C.saut?POS.charge:POS.rail;else c=C.saut?POS.charge:J.arret&&J.v<3?POS.repos:fonce()||J.turbo?POS.tuck:POS.ride;
   const k=J.mode==='sol'?Math.abs(J.virage):0;cib.acc=clamp(c.acc+k*.22+J.compress*.55,0,1.02);cib.tw=c.tw+(J.mode==='sol'&&C.saut?C.x*.55:0);for(const n of['rx','ry','rz','p0','p1','tete','bas'])cib[n]=c[n]||0;cib.cambre=c.cambre||0;cib.av=(c.av||0)+(J.mode==='rail'?(C.y>.3?-1.2:C.y<-.3?1.2:0):0);cib.pen=J.virage*Math.cos(J.spin)*(J.mode==='sol'?1.6:0);cib.regard=J.mode==='sol'||J.mode==='rail'?(Math.cos(J.spin)>=-.05?1:-1):1;const sw=cib.regard<0;cib.l0.copy(sw?c.l1:c.l0);cib.l1.copy(sw?c.l0:c.l1);if(sw)cib.tw-=2*c.tw;for(const n of CONTACT)cib[n]=c[n];
   if(J.carve>.02&&J.mode==='sol')poseVirage();
   const t=ciel.U.t.value,o=.03+J.v*.0008;for(const[l,a]of[[cib.l0,t*3.1],[cib.l1,t*2.7+1]]){l.x+=Math.sin(a)*o*.7+k*.09*(1-J.carve);l.y+=Math.cos(a*.6)*o*.4+k*.05*(1-J.carve);}if(J.mode==='chute'){cib.l0.x+=Math.sin(t*13)*.30;cib.l1.x+=Math.cos(t*11)*.30;}

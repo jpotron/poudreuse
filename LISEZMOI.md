@@ -9,7 +9,7 @@
 - Grand virage (`grandVirage`, `poseVirage`, `souleve`) : à fond sur la carre, plus de 38 km/h. Poudre : `assets/gerbe.webp` ; grains et mottes : programme `motte` ; ombre au sol : programme `voile`.
 - `js/ciel.js` : les quatre ambiances. `rendu` règle l'image de chacune (clarté, contraste, teintes, rayons).
 - `js/cartes.js` : les trois pistes fixes. Une course = un tracé (`apex`), des pentes, des vagues, des bosses, des marches et une liste de `pieces` (`['tremplin', distance, côté, longueur, largeur, hauteur, couleur]`, `bloc`, `travers`, `porte`, `chalet`, `rail`, `dameuse`, `panneau`). Une pièce ne doit pas dépasser la limite d'un tronçon (tous les 120 m).
-- `js/rivaux.js` : les cinq concurrents (tenue, `force`, `audace`, `soin`, `voie`) et leur façon de choisir une ligne. Dans `js/jeu.js`, `avec(concurrent, …)` leur fait suivre exactement les mêmes lois que le joueur.
+- `js/rivaux.js` : les cinq concurrents (tenue, `force`, `audace`, `soin`, `voie`) et leur façon de choisir une ligne. Dans `js/jeu.js`, `avec(concurrent, …)` leur fait suivre exactement les mêmes lois que le joueur. Seule différence : en course, le joueur fonce sans appuyer sur « avant » (`fonce`), pour que cette direction ne serve qu'au salto.
 - Half-pipe (`pasPipe`, `envoler`, `recevoir`, `nomPipe` dans `js/jeu.js`) : le rider glisse sur la courbe du U ; au-dessus du bord, il retombe toujours dans la rampe. Médailles : `MEDAILLES`.
 - `js/monde.js` montagne et obstacles · `js/corps.js` snowboardeur et loup · `js/jeu.js` partie, commandes, affichage · `js/sons.js`.
 - three.js ne sert qu'aux calculs de formes ; il ne dessine rien.
