@@ -127,8 +127,8 @@ function grandVirage(dt,frein){const s=Math.sign(J.virage),ok=Math.abs(C.x)>.72&
   if(ok){J.cote=s;J.tCarve+=dt;J.tHors=0;}else if(J.cote&&(J.tHors+=dt)>.22)finVirage();J.tLies-=dt;if(J.tLies<0)J.lies=0;}
 function finVirage(){if(J!==MOI){J.tCarve=J.cote=J.tHors=0;return;}const t=J.tCarve;J.tCarve=0;J.cote=0;J.tHors=0;if(t<.55)return;J.lies=J.tLies>0?Math.min(8,J.lies+1):1;J.tLies=2.2;if(!J.stats.virages++)ecrire('virage',1);const p=Math.round((40+Math.min(t,2.2)*55)*(1+.35*(J.lies-1))/10)*10;bonus(J.lies>1?`Grands virages ×${J.lies}`:'Main dans la neige',p);}
 function relacheVirage(dt){J.carve=amorti(J.carve,0,9,dt);if(J.cote)finVirage();}
-// en course, le joueur fonce tout seul dès qu'il ne freine pas : « avant » ne sert plus qu'au salto, en l'air
-const fonce=()=>C.y>.3||J===MOI&&!!course&&course.phase!=='grille'&&!J.arret&&C.y>=-.3;
+// le joueur fonce tout seul dès qu'il ne freine pas : « avant » ne sert plus qu'au salto, en l'air. Pas sur l'accueil, ni dans la rampe, qui a sa propre glisse
+const fonce=()=>C.y>.3||J===MOI&&etat==='jeu'&&!J.pipe&&course?.phase!=='grille'&&!J.arret&&C.y>=-.3;
 function pasSol(dt){if(J===MOI&&K.tr>0&&J.th-W.capAxe(J.d)>.22)C.x=-1;J.virage=amorti(J.virage,C.x,7,dt);const frein=C.y<-.3,tuck=fonce(),al=W.capAxe(J.d);grandVirage(dt,frein);
   J.th+=J.virage*(frein?2.3:1.95)/(1+J.v*.034)*dt;const lat=W.pente(J.o,J.x,J.d,Math.cos(J.th),-Math.sin(J.th));J.th-=lat*G*.42/Math.max(J.v,7)*dt;if(Math.abs(C.x)<.1)J.th+=clamp(al-J.th,-1,1)*.55*dt;J.th=clamp(J.th,al-1.35,al+1.35);
   const sx=Math.sin(J.th),cd=Math.cos(J.th),g=W.pente(J.o,J.x,J.d,sx,cd),c=1/Math.sqrt(1+g*g);let a=-G*g*c-(tuck?.0027:.0042)*(W.carte?1.75:1)*J.v*J.v-.55-Math.abs(J.virage)*J.v*lerp(.055,.034,J.carve);if(J.v<7&&!J.arret)a+=2.5;if(frein)a-=J.v>3||J.arret?9:0;a+=J.aide;
